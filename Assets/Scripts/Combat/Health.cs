@@ -1,0 +1,110 @@
+using System;
+using System.Collections;
+using UnityEngine;
+
+public class Health : MonoBehaviour
+{
+    [SerializeField] private int maxHealth = 3;
+    [SerializeField] private bool destroyOnDeath = true;
+    [SerializeField] private Color hitColor = new Color(1f, 0.2f, 0.2f);
+    [SerializeField] private float hitFlashDuration = 0.12f;
+    [SerializeField] private bool tintOnDeath = true;
+
+    private SpriteRenderer[] spriteRenderers;
+    private Color[] originalColors;
+    private Coroutine hitFeedback;
+
+    public int CurrentHealth { get; private set; }
+    public bool IsAlive { get; private set; } = true;
+    public event Action Damaged;
+    public event Action Died;
+
+    private void Awake()
+    {
+        CurrentHealth = Mathf.Max(1, maxHealth);
+        spriteRenderers = GetComponentsInChildren<SpriteRenderer>();
+        originalColors = new Color[spriteRenderers.Length];
+        for (var i = 0; i < spriteRenderers.Length; i++)
+        {
+            originalColors[i] = spriteRenderers[i].color;
+        }
+    }
+
+    public bool TakeDamage(int amount)
+    {
+        if (!IsAlive || amount <= 0)
+        {
+            return false;
+        }
+
+        CurrentHealth = Mathf.Max(0, CurrentHealth - amount);
+        if (CurrentHealth == 0)
+        {
+            IsAlive = false;
+            StopHitFeedback();
+            if (tintOnDeath)
+            {
+                SetSpriteColor(hitColor);
+            }
+            foreach (var collider in GetComponentsInChildren<Collider2D>())
+            {
+                collider.enabled = false;
+            }
+
+            Died?.Invoke();
+            if (destroyOnDeath)
+            {
+                Destroy(gameObject);
+            }
+
+            return true;
+        }
+
+        Damaged?.Invoke();
+        if (hitFlashDuration > 0f && spriteRenderers.Length > 0)
+        {
+            StopHitFeedback();
+            hitFeedback = StartCoroutine(ShowHitFeedback());
+        }
+
+        return true;
+    }
+
+    private IEnumerator ShowHitFeedback()
+    {
+        SetSpriteColor(hitColor);
+        yield return new WaitForSeconds(hitFlashDuration);
+        RestoreSpriteColors();
+        hitFeedback = null;
+    }
+
+    private void StopHitFeedback()
+    {
+        if (hitFeedback == null)
+        {
+            return;
+        }
+
+        StopCoroutine(hitFeedback);
+        hitFeedback = null;
+    }
+
+    private void SetSpriteColor(Color color)
+    {
+        foreach (var spriteRenderer in spriteRenderers)
+        {
+            spriteRenderer.color = color;
+        }
+    }
+
+    private void RestoreSpriteColors()
+    {
+        for (var i = 0; i < spriteRenderers.Length; i++)
+        {
+            if (spriteRenderers[i] != null)
+            {
+                spriteRenderers[i].color = originalColors[i];
+            }
+        }
+    }
+}

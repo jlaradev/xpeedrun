@@ -1,0 +1,89 @@
+using UnityEngine;
+
+[RequireComponent(typeof(Animator), typeof(PlayerLocomotion), typeof(PlayerInputHandler))]
+[RequireComponent(typeof(Health))]
+[RequireComponent(typeof(PlayerDamageReceiver))]
+public class PlayerAnimation : MonoBehaviour
+{
+    private static readonly int IdleState = Animator.StringToHash("Idle");
+    private static readonly int WalkState = Animator.StringToHash("Walk");
+    private static readonly int RunState = Animator.StringToHash("Run");
+    private static readonly int JumpState = Animator.StringToHash("Jump");
+    private static readonly int HitState = Animator.StringToHash("Hit");
+    private static readonly int DeathState = Animator.StringToHash("Death");
+
+    private Animator animator;
+    private PlayerLocomotion locomotion;
+    private PlayerInputHandler inputHandler;
+    private Health health;
+    private PlayerDamageReceiver damageReceiver;
+    private int currentState;
+
+    private void Awake()
+    {
+        animator = GetComponent<Animator>();
+        locomotion = GetComponent<PlayerLocomotion>();
+        inputHandler = GetComponent<PlayerInputHandler>();
+        health = GetComponent<Health>();
+        damageReceiver = GetComponent<PlayerDamageReceiver>();
+    }
+
+    private void Update()
+    {
+        var nextState = GetAnimationState();
+        if (nextState == currentState)
+        {
+            return;
+        }
+
+        currentState = nextState;
+        if (currentState == DeathState)
+        {
+            HideWeaponVisuals();
+        }
+
+        animator.Play(currentState, 0, 0f);
+    }
+
+    private void HideWeaponVisuals()
+    {
+        SetVisualActive("Visuals/Arm", false);
+        SetVisualActive("Visuals/Hand", false);
+        SetVisualActive("Visuals/Gun", false);
+        SetVisualActive("Visuals/Muzzle", false);
+    }
+
+    private void SetVisualActive(string path, bool isActive)
+    {
+        var visual = transform.Find(path);
+        if (visual != null && visual.gameObject.activeSelf != isActive)
+        {
+            visual.gameObject.SetActive(isActive);
+        }
+    }
+
+    private int GetAnimationState()
+    {
+        if (!health.IsAlive && damageReceiver.IsDeathAnimationReady)
+        {
+            return DeathState;
+        }
+
+        if (damageReceiver.IsDeathRecoilActive || locomotion.IsHitStunned)
+        {
+            return HitState;
+        }
+
+        if (!locomotion.IsGrounded)
+        {
+            return JumpState;
+        }
+
+        if (locomotion.IsDashing || Mathf.Abs(inputHandler.MoveInput.x) >= 0.8f)
+        {
+            return RunState;
+        }
+
+        return Mathf.Abs(inputHandler.MoveInput.x) > 0.05f ? WalkState : IdleState;
+    }
+}
