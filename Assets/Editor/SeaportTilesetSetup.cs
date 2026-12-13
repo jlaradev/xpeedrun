@@ -20,12 +20,10 @@ public static class SeaportTilesetSetup
     private const string GridName = "Seaport Tilemap Grid";
     private const string TerrainMapName = "Seaport Terrain";
     private const string BackgroundObjectName = "Seaport Background";
-    private const string PlayerPrefabPath = "Assets/Prefabs/Player.prefab";
     private const string NoFrictionMaterialPath = "Assets/Settings/PrototypeNoFriction.physicsMaterial2D";
     private const int PixelsPerTile = 32;
     private const int PixelsPerUnit = 64;
     private const float TileWorldSize = (float)PixelsPerTile / PixelsPerUnit;
-    private const int MinimumPlatformClearancePlayerHeights = 2;
     private const float TileColliderExtrusion = 0f;
     private const float BackgroundReferenceOrthographicSize = 6.75f;
 
@@ -451,7 +449,7 @@ public static class SeaportTilesetSetup
                 return;
             }
 
-            var desiredCells = BuildTerrainCells(tiles, backgroundRenderer, gridTransform);
+            var desiredCells = BuildTerrainCells(tiles);
             changed |= ApplyTerrainCells(tilemap, desiredCells);
             if (changed)
             {
@@ -515,6 +513,12 @@ public static class SeaportTilesetSetup
         if (camera.GetComponent<SeaportBackgroundCameraFitter>() == null)
         {
             camera.gameObject.AddComponent<SeaportBackgroundCameraFitter>();
+            changed = true;
+        }
+
+        if (camera.GetComponent<SeaportRoomCamera>() == null)
+        {
+            camera.gameObject.AddComponent<SeaportRoomCamera>();
             changed = true;
         }
 
@@ -605,115 +609,62 @@ public static class SeaportTilesetSetup
         return changed;
     }
 
-    private static Dictionary<Vector3Int, TileBase> BuildTerrainCells(Dictionary<string, Tile> tiles,
-        SpriteRenderer backgroundRenderer, Transform gridTransform)
+    private static Dictionary<Vector3Int, TileBase> BuildTerrainCells(Dictionary<string, Tile> tiles)
     {
         var cells = new Dictionary<Vector3Int, TileBase>();
-        var leftCap = AtlasTile(tiles, 1);
-        var middleCap = AtlasTile(tiles, 2);
-        var rightCap = AtlasTile(tiles, 3);
-
-        var backgroundBounds = GetSpriteBoundsInGrid(backgroundRenderer, gridTransform);
-        var floorStartX = Mathf.FloorToInt(backgroundBounds.min.x / TileWorldSize);
-        var mapEndX = Mathf.CeilToInt(backgroundBounds.max.x / TileWorldSize);
-        var floorWidth = mapEndX - floorStartX;
-        var floorTopY = Mathf.FloorToInt(backgroundBounds.min.y / TileWorldSize);
-        var mapEndY = Mathf.CeilToInt(backgroundBounds.max.y / TileWorldSize);
-        var mapHeight = mapEndY - floorTopY;
-
-        AddHorizontalSurface(cells, floorStartX, floorWidth, floorTopY, leftCap, middleCap, rightCap);
-        AddBodyRow(cells, floorStartX, floorWidth, floorTopY - 1,
-            AtlasTile(tiles, 6), AtlasTile(tiles, 7), AtlasTile(tiles, 8));
-        AddBodyRow(cells, floorStartX, floorWidth, floorTopY - 2,
-            AtlasTile(tiles, 11), AtlasTile(tiles, 12), AtlasTile(tiles, 13));
-
-        var leftSide = AtlasTile(tiles, 6);
-        var rightSide = AtlasTile(tiles, 8);
-        var leftBottom = AtlasTile(tiles, 11);
-        var rightBottom = AtlasTile(tiles, 13);
-        AddBoundaryColumn(cells, floorStartX, floorTopY + 1, mapEndY, leftCap, rightCap,
-            leftSide, rightSide, leftBottom, rightBottom);
-        AddBoundaryColumn(cells, mapEndX - 2, floorTopY + 1, mapEndY, leftCap, rightCap,
-            leftSide, rightSide, leftBottom, rightBottom);
-
-        var minimumClearanceTiles = GetMinimumPlatformClearanceInTiles();
-        var leftColumnX = floorStartX + floorWidth / 3;
-        var rightColumnX = floorStartX + floorWidth * 2 / 3;
-        var leftPlatformStart = floorStartX + 2 + minimumClearanceTiles;
-        var leftPlatformWidth = leftColumnX - minimumClearanceTiles - leftPlatformStart;
-        var rightPlatformStart = rightColumnX + 2 + minimumClearanceTiles;
-        var rightPlatformWidth = mapEndX - 2 - minimumClearanceTiles - rightPlatformStart;
-
-        var lowerLevel = floorTopY + minimumClearanceTiles + 2;
-        var lowerMiddleLevel = lowerLevel + 3;
-        var middleLevel = lowerLevel + minimumClearanceTiles + 2;
-        var upperMiddleLevel = lowerMiddleLevel + minimumClearanceTiles + 2;
-        var centerLevel = upperMiddleLevel;
-        var leftUpperLevel = middleLevel + minimumClearanceTiles + 2;
-        var rightUpperLevel = upperMiddleLevel + minimumClearanceTiles + 2;
-        var upperLevel = floorTopY + Mathf.RoundToInt(mapHeight * 0.74f);
-        var topLevel = floorTopY + Mathf.RoundToInt(mapHeight * 0.88f);
-
-        AddThinPlatform(cells, leftPlatformStart, leftPlatformWidth, lowerLevel, leftCap, middleCap, rightCap,
-            leftBottom, AtlasTile(tiles, 12), rightBottom);
-        AddThinPlatform(cells, rightPlatformStart, rightPlatformWidth, lowerMiddleLevel,
-            leftCap, middleCap, rightCap, leftBottom, AtlasTile(tiles, 12), rightBottom);
-        AddThinPlatform(cells, leftPlatformStart, leftPlatformWidth, middleLevel,
-            leftCap, middleCap, rightCap, leftBottom, AtlasTile(tiles, 12), rightBottom);
-        AddThinPlatform(cells, rightPlatformStart, rightPlatformWidth, upperMiddleLevel,
-            leftCap, middleCap, rightCap, leftBottom, AtlasTile(tiles, 12), rightBottom);
-        AddHorizontalSurface(cells, floorStartX + (floorWidth - 8) / 2, 8, centerLevel,
-            AtlasTile(tiles, 16), AtlasTile(tiles, 17), AtlasTile(tiles, 18));
-        AddThinPlatform(cells, leftPlatformStart, leftPlatformWidth, leftUpperLevel,
-            leftCap, middleCap, rightCap, leftBottom, AtlasTile(tiles, 12), rightBottom);
-        AddThinPlatform(cells, rightPlatformStart, rightPlatformWidth, rightUpperLevel,
-            leftCap, middleCap, rightCap, leftBottom, AtlasTile(tiles, 12), rightBottom);
-
-        AddBoundaryColumn(cells, floorStartX + floorWidth / 3, floorTopY + 1, lowerMiddleLevel + 1,
-            leftCap, rightCap, leftSide, rightSide, leftBottom, rightBottom);
-        AddBoundaryColumn(cells, floorStartX + floorWidth * 2 / 3, lowerMiddleLevel + 2, upperMiddleLevel - 1,
-            leftCap, rightCap, leftSide, rightSide, leftBottom, rightBottom);
-        AddBoundaryColumn(cells, floorStartX + floorWidth / 2, upperLevel + 1, topLevel,
-            leftCap, rightCap, leftSide, rightSide, leftBottom, rightBottom);
+        var mainLeft = -(SeaportLevelGenerator.MainRoomWidthCells + SeaportLevelGenerator.BossRoomWidthCells) / 2;
+        var mainRight = mainLeft + SeaportLevelGenerator.MainRoomWidthCells;
+        var bossRight = mainRight + SeaportLevelGenerator.BossRoomWidthCells;
+        var floorY = SeaportLevelGenerator.FloorTopY;
+        var totalWidth = bossRight - mainLeft;
+        AddHorizontalSurface(cells, mainLeft, totalWidth, floorY, AtlasTile(tiles, 1), AtlasTile(tiles, 2),
+            AtlasTile(tiles, 3));
+        AddBodyRow(cells, mainLeft, totalWidth, floorY - 1, AtlasTile(tiles, 6), AtlasTile(tiles, 7),
+            AtlasTile(tiles, 8));
+        AddBodyRow(cells, mainLeft, totalWidth, floorY - 2, AtlasTile(tiles, 11), AtlasTile(tiles, 12),
+            AtlasTile(tiles, 13));
+        AddRoomShell(cells, tiles, mainLeft, mainRight,
+            floorY + SeaportLevelGenerator.MainRoomHeightCells, true, true);
+        AddRoomShell(cells, tiles, mainRight, bossRight,
+            floorY + SeaportLevelGenerator.BossRoomHeightCells, false, false);
         return cells;
     }
 
-    private static int GetMinimumPlatformClearanceInTiles()
+    private static void AddRoomShell(Dictionary<Vector3Int, TileBase> cells, Dictionary<string, Tile> tiles,
+        int leftX, int rightX, int ceilingY, bool openingOnRight, bool includeLeftWall)
     {
-        var playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
-        var playerCollider = playerPrefab == null ? null : playerPrefab.GetComponent<BoxCollider2D>();
-        var playerHeight = playerCollider == null
-            ? 1f
-            : playerCollider.size.y * Mathf.Abs(playerPrefab.transform.lossyScale.y);
-        var clearance = playerHeight * MinimumPlatformClearancePlayerHeights;
-        return Mathf.CeilToInt(clearance / TileWorldSize);
-    }
-
-    private static Bounds GetSpriteBoundsInGrid(SpriteRenderer spriteRenderer, Transform gridTransform)
-    {
-        var spriteBounds = spriteRenderer.sprite.bounds;
-        var hasBounds = false;
-        var gridBounds = new Bounds();
-        for (var corner = 0; corner < 8; corner++)
+        var floorY = SeaportLevelGenerator.FloorTopY;
+        var width = rightX - leftX;
+        if (includeLeftWall)
         {
-            var spritePoint = new Vector3(
-                (corner & 1) == 0 ? spriteBounds.min.x : spriteBounds.max.x,
-                (corner & 2) == 0 ? spriteBounds.min.y : spriteBounds.max.y,
-                (corner & 4) == 0 ? spriteBounds.min.z : spriteBounds.max.z);
-            var gridPoint = gridTransform.InverseTransformPoint(spriteRenderer.transform.TransformPoint(spritePoint));
-            if (!hasBounds)
-            {
-                gridBounds = new Bounds(gridPoint, Vector3.zero);
-                hasBounds = true;
-            }
-            else
-            {
-                gridBounds.Encapsulate(gridPoint);
-            }
+            AddRoomSide(cells, leftX, floorY + 1, ceilingY, false, tiles);
         }
 
-        return gridBounds;
+        AddRoomSide(cells, rightX - 2, floorY + 1, ceilingY, openingOnRight, tiles);
+        AddHorizontalSurface(cells, leftX, width, ceilingY, AtlasTile(tiles, 11), AtlasTile(tiles, 12),
+            AtlasTile(tiles, 13));
+        AddBodyRow(cells, leftX, width, ceilingY + 1, AtlasTile(tiles, 6), AtlasTile(tiles, 7),
+            AtlasTile(tiles, 8));
     }
+
+    private static void AddRoomSide(Dictionary<Vector3Int, TileBase> cells, int leftX, int firstY, int endY,
+        bool hasDoorOpening, Dictionary<string, Tile> tiles)
+    {
+        for (var y = firstY; y < endY; y++)
+        {
+            if (hasDoorOpening && y < SeaportLevelGenerator.FloorTopY + 1 +
+                SeaportLevelGenerator.DoorHeightCells)
+            {
+                continue;
+            }
+
+            var left = y == endY - 1 ? AtlasTile(tiles, 1) : y == firstY ? AtlasTile(tiles, 11) : AtlasTile(tiles, 6);
+            var right = y == endY - 1 ? AtlasTile(tiles, 3) : y == firstY ? AtlasTile(tiles, 13) : AtlasTile(tiles, 8);
+            AddCell(cells, new Vector3Int(leftX, y, 0), left);
+            AddCell(cells, new Vector3Int(leftX + 1, y, 0), right);
+        }
+    }
+
 
     private static Tile AtlasTile(Dictionary<string, Tile> tiles, int tileNumber)
     {
@@ -743,24 +694,6 @@ public static class SeaportTilesetSetup
         }
     }
 
-    private static void AddBoundaryColumn(Dictionary<Vector3Int, TileBase> cells, int leftX, int firstY, int endY,
-        Tile leftCap, Tile rightCap, Tile leftSide, Tile rightSide, Tile leftBottom, Tile rightBottom)
-    {
-        for (var y = firstY; y < endY; y++)
-        {
-            var leftTile = y == endY - 1 ? leftCap : y == firstY ? leftBottom : leftSide;
-            var rightTile = y == endY - 1 ? rightCap : y == firstY ? rightBottom : rightSide;
-            AddCell(cells, new Vector3Int(leftX, y, 0), leftTile);
-            AddCell(cells, new Vector3Int(leftX + 1, y, 0), rightTile);
-        }
-    }
-
-    private static void AddThinPlatform(Dictionary<Vector3Int, TileBase> cells, int startX, int width, int y,
-        Tile leftCap, Tile middleCap, Tile rightCap, Tile leftBottom, Tile middleBottom, Tile rightBottom)
-    {
-        AddHorizontalSurface(cells, startX, width, y, leftCap, middleCap, rightCap);
-        AddBodyRow(cells, startX, width, y - 1, leftBottom, middleBottom, rightBottom);
-    }
 
     private static void AddCell(Dictionary<Vector3Int, TileBase> cells, Vector3Int position, TileBase tile)
     {

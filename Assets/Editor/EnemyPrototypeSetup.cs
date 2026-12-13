@@ -66,7 +66,7 @@ public static class EnemyPrototypeSetup
 
         var renderer = projectileObject.AddComponent<SpriteRenderer>();
         renderer.sprite = sprite;
-        renderer.color = new Color(1f, 0.35f, 0.2f);
+        renderer.color = Color.red;
         renderer.sortingOrder = 3;
 
         var body = projectileObject.AddComponent<Rigidbody2D>();

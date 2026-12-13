@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 [RequireComponent(typeof(Animator), typeof(PlayerLocomotion), typeof(PlayerInputHandler))]
@@ -17,6 +18,8 @@ public class PlayerAnimation : MonoBehaviour
     private PlayerInputHandler inputHandler;
     private Health health;
     private PlayerDamageReceiver damageReceiver;
+    private SeaportAudio audioPlayer;
+    private Coroutine damageAudioStopRoutine;
     private int currentState;
 
     private void Awake()
@@ -26,11 +29,18 @@ public class PlayerAnimation : MonoBehaviour
         inputHandler = GetComponent<PlayerInputHandler>();
         health = GetComponent<Health>();
         damageReceiver = GetComponent<PlayerDamageReceiver>();
+        audioPlayer = GetComponent<SeaportAudio>();
     }
 
     private void Update()
     {
         var nextState = GetAnimationState();
+        if (currentState == HitState && (nextState != HitState ||
+            animator.GetCurrentAnimatorStateInfo(0).normalizedTime >= 1f) && damageAudioStopRoutine == null)
+        {
+            damageAudioStopRoutine = StartCoroutine(StopPlayerDamageAfterTail());
+        }
+
         if (nextState == currentState)
         {
             return;
@@ -40,9 +50,17 @@ public class PlayerAnimation : MonoBehaviour
         if (currentState == DeathState)
         {
             HideWeaponVisuals();
+            audioPlayer?.PlayPlayerDeath();
         }
 
         animator.Play(currentState, 0, 0f);
+    }
+
+    private IEnumerator StopPlayerDamageAfterTail()
+    {
+        yield return new WaitForSeconds(0.2f);
+        audioPlayer?.StopPlayerDamage();
+        damageAudioStopRoutine = null;
     }
 
     private void HideWeaponVisuals()

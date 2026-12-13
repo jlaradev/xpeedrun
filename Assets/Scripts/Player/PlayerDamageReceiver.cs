@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 [RequireComponent(typeof(Health), typeof(Rigidbody2D))]
@@ -15,8 +16,17 @@ public class PlayerDamageReceiver : MonoBehaviour
     private PlayerInputHandler inputHandler;
     private PlayerLocomotion locomotion;
     private PlayerWeapon weapon;
+    private SeaportAudio audioPlayer;
     private Coroutine deathRecoilRoutine;
+    private Coroutine enemyCollisionIgnoreRoutine;
+    private readonly List<ColliderPair> ignoredEnemyCollisions = new List<ColliderPair>();
     private float nextDamageTime;
+
+    private struct ColliderPair
+    {
+        public Collider2D playerCollider;
+        public Collider2D enemyCollider;
+    }
 
     public bool IsAlive => health != null && health.IsAlive;
     public bool IsDeathRecoilActive { get; private set; }
@@ -30,11 +40,13 @@ public class PlayerDamageReceiver : MonoBehaviour
         inputHandler = GetComponent<PlayerInputHandler>();
         locomotion = GetComponent<PlayerLocomotion>();
         weapon = GetComponent<PlayerWeapon>();
+        audioPlayer = GetComponent<SeaportAudio>();
         health.Died += OnDeath;
     }
 
     private void OnDestroy()
     {
+        StopEnemyCollisionIgnore();
         if (health != null)
         {
             health.Died -= OnDeath;
@@ -60,7 +72,15 @@ public class PlayerDamageReceiver : MonoBehaviour
             return false;
         }
 
-        nextDamageTime = Time.time + Mathf.Max(0f, invulnerabilityDuration);
+        audioPlayer?.PlayPlayerDamage();
+
+        var invulnerabilityTime = Mathf.Max(0f, invulnerabilityDuration);
+        nextDamageTime = Time.time + invulnerabilityTime;
+        if (health.IsAlive && invulnerabilityTime > 0f)
+        {
+            BeginEnemyCollisionIgnore(invulnerabilityTime);
+        }
+
         if ((health.IsAlive || IsDeathRecoilActive) && locomotion != null)
         {
             var horizontalDirection = Mathf.Abs(knockbackDirection.x) > 0.01f
@@ -74,8 +94,85 @@ public class PlayerDamageReceiver : MonoBehaviour
         return true;
     }
 
+    private void BeginEnemyCollisionIgnore(float duration)
+    {
+        StopEnemyCollisionIgnore();
+        IgnoreCollisionsWithEnemies(FindObjectsByType<EnemyContactDamage>());
+        IgnoreCollisionsWithEnemies(FindObjectsByType<SeaportBoss>());
+        enemyCollisionIgnoreRoutine = StartCoroutine(RestoreEnemyCollisionsAfter(duration));
+    }
+
+    private void IgnoreCollisionsWithEnemies<T>(T[] enemies) where T : Component
+    {
+        var playerColliders = GetComponentsInChildren<Collider2D>();
+        foreach (var enemy in enemies)
+        {
+            if (enemy == null || enemy.gameObject == gameObject)
+            {
+                continue;
+            }
+
+            var enemyColliders = enemy.GetComponentsInChildren<Collider2D>();
+            foreach (var playerCollider in playerColliders)
+            {
+                if (playerCollider == null || !playerCollider.isActiveAndEnabled)
+                {
+                    continue;
+                }
+
+                foreach (var enemyCollider in enemyColliders)
+                {
+                    if (enemyCollider == null || !enemyCollider.isActiveAndEnabled ||
+                        Physics2D.GetIgnoreCollision(playerCollider, enemyCollider))
+                    {
+                        continue;
+                    }
+
+                    Physics2D.IgnoreCollision(playerCollider, enemyCollider, true);
+                    ignoredEnemyCollisions.Add(new ColliderPair
+                    {
+                        playerCollider = playerCollider,
+                        enemyCollider = enemyCollider
+                    });
+                }
+            }
+        }
+    }
+
+    private IEnumerator RestoreEnemyCollisionsAfter(float duration)
+    {
+        yield return new WaitForSeconds(duration);
+        RestoreEnemyCollisionPairs();
+        enemyCollisionIgnoreRoutine = null;
+    }
+
+    private void StopEnemyCollisionIgnore()
+    {
+        if (enemyCollisionIgnoreRoutine != null)
+        {
+            StopCoroutine(enemyCollisionIgnoreRoutine);
+            enemyCollisionIgnoreRoutine = null;
+        }
+
+        RestoreEnemyCollisionPairs();
+    }
+
+    private void RestoreEnemyCollisionPairs()
+    {
+        foreach (var pair in ignoredEnemyCollisions)
+        {
+            if (pair.playerCollider != null && pair.enemyCollider != null)
+            {
+                Physics2D.IgnoreCollision(pair.playerCollider, pair.enemyCollider, false);
+            }
+        }
+
+        ignoredEnemyCollisions.Clear();
+    }
+
     private void OnDeath()
     {
+        StopEnemyCollisionIgnore();
         if (inputHandler != null)
         {
             inputHandler.enabled = false;

@@ -56,7 +56,7 @@ public static class CombatPrototypeSetup
 
         var renderer = projectileObject.AddComponent<SpriteRenderer>();
         renderer.sprite = sprite;
-        renderer.color = new Color(1f, 0.78f, 0.2f);
+        renderer.color = Color.green;
         renderer.sortingOrder = 3;
 
         var body = projectileObject.AddComponent<Rigidbody2D>();

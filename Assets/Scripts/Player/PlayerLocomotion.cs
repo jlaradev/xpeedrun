@@ -45,6 +45,7 @@ public class PlayerLocomotion : MonoBehaviour
     private bool jumpRequested;
     private bool dashRequested;
     private bool wallJumpFacingLocked;
+    private bool airJumpAvailable = true;
 
     public bool IsGrounded { get; private set; }
     public bool IsGroundedNow
@@ -161,6 +162,11 @@ public class PlayerLocomotion : MonoBehaviour
         }
 
         IsWallSliding = isWallSliding;
+        if (IsGrounded || IsWallSliding)
+        {
+            airJumpAvailable = true;
+        }
+
         if (shouldFaceAwayFromWall && !wallJumpFacingLocked && wallJumpMomentumRemaining <= 0f)
         {
             facingDirection = -wallDirection;
@@ -204,6 +210,13 @@ public class PlayerLocomotion : MonoBehaviour
                 velocity.y = jumpSpeed;
                 body.linearVelocity = velocity;
                 IsGrounded = false;
+            }
+            else if (!IsDashing && !IsGrounded && airJumpAvailable)
+            {
+                var velocity = body.linearVelocity;
+                velocity.y = jumpSpeed;
+                body.linearVelocity = velocity;
+                airJumpAvailable = false;
             }
 
             jumpRequested = false;

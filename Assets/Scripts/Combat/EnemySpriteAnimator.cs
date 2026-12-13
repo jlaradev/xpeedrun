@@ -12,6 +12,7 @@ public class EnemySpriteAnimator : MonoBehaviour
     [SerializeField] private Sprite[] attackFrames;
     [SerializeField] private Sprite[] hurtFrames;
     [SerializeField] private Sprite[] deathFrames;
+    [SerializeField] private bool playHurtAnimation = true;
     [SerializeField, Min(1f)] private float idleFramesPerSecond = 4f;
     [SerializeField, Min(1f)] private float movingFramesPerSecond = 8f;
     [SerializeField, Min(1f)] private float attackFramesPerSecond = 10f;
@@ -19,6 +20,7 @@ public class EnemySpriteAnimator : MonoBehaviour
     [SerializeField, Min(1f)] private float deathFramesPerSecond = 10f;
 
     private Health health;
+    private SeaportAudio audioPlayer;
     private Rigidbody2D body;
     private BoxCollider2D bodyCollider;
     private Collider2D[] deathColliders;
@@ -30,6 +32,26 @@ public class EnemySpriteAnimator : MonoBehaviour
     private int frameIndex;
     private bool isDead;
     private bool attackLoops;
+    private float attackSpeedMultiplier = 1f;
+    private Sprite[] currentAttackFrames;
+
+    public bool IsPlayingAttack => motionState == MotionState.Attack;
+    public bool IsPlayingHurt => motionState == MotionState.Hurt;
+    public float AttackProgress
+    {
+        get
+        {
+            if (!IsPlayingAttack)
+            {
+                return 1f;
+            }
+
+            var frames = GetFrames(MotionState.Attack);
+            return frames == null || frames.Length == 0
+                ? 1f
+                : Mathf.Clamp01((frameIndex + frameTimer * GetFramesPerSecond(MotionState.Attack)) / frames.Length);
+        }
+    }
 
     private enum MotionState
     {
@@ -43,6 +65,7 @@ public class EnemySpriteAnimator : MonoBehaviour
     private void Awake()
     {
         health = GetComponent<Health>();
+        audioPlayer = GetComponent<SeaportAudio>();
         body = GetComponent<Rigidbody2D>();
         bodyCollider = GetComponent<BoxCollider2D>();
         deathColliders = GetComponentsInChildren<Collider2D>();
@@ -151,13 +174,24 @@ public class EnemySpriteAnimator : MonoBehaviour
         }
     }
 
+    public void SetAttackSpeedMultiplier(float multiplier)
+    {
+        attackSpeedMultiplier = Mathf.Max(0.1f, multiplier);
+    }
+
     public void PlayAttack(bool loop = false)
+    {
+        PlayAttack(attackFrames, loop);
+    }
+
+    public void PlayAttack(Sprite[] frames, bool loop = false)
     {
         if (isDead || motionState == MotionState.Hurt || motionState == MotionState.Death)
         {
             return;
         }
 
+        currentAttackFrames = frames != null && frames.Length > 0 ? frames : attackFrames;
         if (motionState == MotionState.Attack)
         {
             attackLoops = loop;
@@ -179,7 +213,7 @@ public class EnemySpriteAnimator : MonoBehaviour
 
     private void HandleDamage()
     {
-        if (!isDead)
+        if (!isDead && playHurtAnimation && hurtFrames != null && hurtFrames.Length > 0)
         {
             SetState(MotionState.Hurt);
         }
@@ -270,6 +304,7 @@ public class EnemySpriteAnimator : MonoBehaviour
             body.simulated = false;
         }
 
+        audioPlayer?.PlayEnemyDeath();
         SetState(MotionState.Death);
     }
 
@@ -278,6 +313,7 @@ public class EnemySpriteAnimator : MonoBehaviour
         if (state != MotionState.Attack)
         {
             attackLoops = false;
+            currentAttackFrames = null;
         }
 
         motionState = state;
@@ -315,6 +351,11 @@ public class EnemySpriteAnimator : MonoBehaviour
             case MotionState.Moving:
                 return movingFrames != null && movingFrames.Length > 0 ? movingFrames : idleFrames;
             case MotionState.Attack:
+                if (currentAttackFrames != null && currentAttackFrames.Length > 0)
+                {
+                    return currentAttackFrames;
+                }
+
                 return attackFrames != null && attackFrames.Length > 0 ? attackFrames : idleFrames;
             case MotionState.Hurt:
                 return hurtFrames != null && hurtFrames.Length > 0 ? hurtFrames : idleFrames;
@@ -332,7 +373,7 @@ public class EnemySpriteAnimator : MonoBehaviour
             case MotionState.Moving:
                 return movingFramesPerSecond;
             case MotionState.Attack:
-                return attackFramesPerSecond;
+                return attackFramesPerSecond * attackSpeedMultiplier;
             case MotionState.Hurt:
                 return hurtFramesPerSecond;
             case MotionState.Death:

@@ -12,6 +12,11 @@ public class PlayerProjectile : MonoBehaviour
     private void Awake()
     {
         body = GetComponent<Rigidbody2D>();
+        var renderer = GetComponent<SpriteRenderer>();
+        if (renderer != null)
+        {
+            renderer.color = Color.green;
+        }
     }
 
     public void Initialize(int direction, Transform ownerTransform)
@@ -24,6 +29,12 @@ public class PlayerProjectile : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D other)
     {
+        if (other.GetComponentInParent<BossProjectile>() != null ||
+            other.GetComponentInParent<EnemyProjectile>() != null)
+        {
+            return;
+        }
+
         if (owner != null && (other.transform == owner || other.transform.IsChildOf(owner)))
         {
             return;

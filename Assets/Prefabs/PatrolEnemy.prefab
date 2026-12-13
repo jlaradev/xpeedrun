@@ -12,6 +12,8 @@ GameObject:
   - component: {fileID: 6688254251929746447}
   - component: {fileID: 8093819273737043934}
   - component: {fileID: 995915596590615838}
+  - component: {fileID: 2956309929745312030}
+  - component: {fileID: 6391964444353636825}
   - component: {fileID: 3897388231300393979}
   - component: {fileID: 6564539395878816863}
   - component: {fileID: 7684112228128454124}
@@ -128,6 +130,124 @@ MonoBehaviour:
   hitColor: {r: 1, g: 0.2, b: 0.2, a: 1}
   hitFlashDuration: 0.12
   tintOnDeath: 0
+--- !u!82 &2956309929745312030
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7529146636024348526}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 1
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!114 &6391964444353636825
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7529146636024348526}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7a4d16e8f4b4c2493d7512f6a0c8e31, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SeaportAudio
+  playerShotClip: {fileID: 0}
+  playerDeathClip: {fileID: 0}
+  dogAttackClip: {fileID: 8300000, guid: 0dc2da04d08a86240b2a67d7030a59ba, type: 3}
+  flyerAttackClip: {fileID: 0}
+  enemyDeathClip: {fileID: 8300000, guid: c52dcec03e204304b9bbbfb4cc50ab28, type: 3}
+  bossMeleeClip: {fileID: 0}
+  doorCloseClip: {fileID: 0}
+  projectileShotClip: {fileID: 8300000, guid: 3ebe98d633e53cf44a388773886903aa, type: 3}
+  flyerAttackTailDuration: 0.65
 --- !u!114 &3897388231300393979
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -188,6 +308,7 @@ MonoBehaviour:
   - {fileID: 1400002288684528572, guid: b4c72f3333fed1447bfc491fdacd2f23, type: 3}
   - {fileID: -1891625820773287384, guid: b4c72f3333fed1447bfc491fdacd2f23, type: 3}
   - {fileID: -5789737788129074030, guid: b4c72f3333fed1447bfc491fdacd2f23, type: 3}
+  playHurtAnimation: 1
   idleFramesPerSecond: 4
   movingFramesPerSecond: 8
   attackFramesPerSecond: 10
@@ -207,6 +328,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemyPatrol
   speed: 2
   initialDirection: 1
+  rageProjectilePrefab: {fileID: 0}
+  rageProjectileSpeed: 6
+  rageVolleyInterval: 1.5
+  rageMovementSpeedMultiplier: 1.5
+  rageTint: {r: 1, g: 0.65, b: 0.4, a: 1}
 --- !u!1 &8660113252178410490
 GameObject:
   m_ObjectHideFlags: 0

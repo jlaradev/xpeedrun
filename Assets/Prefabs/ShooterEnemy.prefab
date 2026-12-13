@@ -104,6 +104,8 @@ GameObject:
   - component: {fileID: 5396785701490862638}
   - component: {fileID: 3537462474175823739}
   - component: {fileID: 568580077695765233}
+  - component: {fileID: 5936900371379612343}
+  - component: {fileID: 6931868204397702965}
   - component: {fileID: 1625163261458178501}
   - component: {fileID: 4201383284131830097}
   - component: {fileID: 1332378826359481287}
@@ -220,6 +222,128 @@ MonoBehaviour:
   hitColor: {r: 1, g: 0.2, b: 0.2, a: 1}
   hitFlashDuration: 0.12
   tintOnDeath: 0
+--- !u!82 &5936900371379612343
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9162941475970293716}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 1
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!114 &6931868204397702965
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9162941475970293716}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7a4d16e8f4b4c2493d7512f6a0c8e31, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SeaportAudio
+  playerShotClip: {fileID: 0}
+  playerDeathClip: {fileID: 0}
+  playerDamageClip: {fileID: 0}
+  dogAttackClip: {fileID: 0}
+  flyerAttackClip: {fileID: 0}
+  enemyDeathClip: {fileID: 8300000, guid: 32d1ace3ae47e644da3f435a740a4bf1, type: 3}
+  bossMeleeClip: {fileID: 0}
+  doorCloseClip: {fileID: 0}
+  projectileShotClip: {fileID: 8300000, guid: 3ebe98d633e53cf44a388773886903aa, type: 3}
+  mainRoomMusicClip: {fileID: 0}
+  bossRoomMusicClip: {fileID: 0}
+  enemyDeathPitch: 1
+  flyerAttackTailDuration: 0.65
 --- !u!114 &1625163261458178501
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -278,6 +402,7 @@ MonoBehaviour:
   - {fileID: 1400002288684528572, guid: 347d67a19ecd4b043915841b4b3cbb8d, type: 3}
   - {fileID: -1891625820773287384, guid: 347d67a19ecd4b043915841b4b3cbb8d, type: 3}
   - {fileID: -5789737788129074030, guid: 347d67a19ecd4b043915841b4b3cbb8d, type: 3}
+  playHurtAnimation: 1
   idleFramesPerSecond: 4
   movingFramesPerSecond: 8
   attackFramesPerSecond: 10

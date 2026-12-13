@@ -11,6 +11,7 @@ public class EnemyShooter : MonoBehaviour
     private PlayerDamageReceiver player;
     private Health health;
     private EnemySpriteAnimator spriteAnimator;
+    private SeaportAudio audioPlayer;
     private float nextShotTime;
 
     private void Start()
@@ -18,6 +19,7 @@ public class EnemyShooter : MonoBehaviour
         player = FindAnyObjectByType<PlayerDamageReceiver>();
         health = GetComponent<Health>();
         spriteAnimator = GetComponent<EnemySpriteAnimator>();
+        audioPlayer = GetComponent<SeaportAudio>();
         spriteAnimator?.SetMoving(false);
         nextShotTime = Time.time + Mathf.Max(0f, shotInterval);
     }
@@ -68,6 +70,12 @@ public class EnemyShooter : MonoBehaviour
                 continue;
             }
 
+            if (hitCollider.GetComponentInParent<Health>() != null &&
+                hitCollider.GetComponentInParent<PlayerDamageReceiver>() == null)
+            {
+                continue;
+            }
+
             return hitCollider.GetComponentInParent<PlayerDamageReceiver>() == player;
         }
 
@@ -80,6 +88,7 @@ public class EnemyShooter : MonoBehaviour
         var direction = (Vector2)player.transform.position - spawnPosition;
         var projectile = Instantiate(projectilePrefab, spawnPosition, Quaternion.identity);
         projectile.Initialize(direction, transform, projectileSpeed);
+        audioPlayer?.PlayShooterShot();
         spriteAnimator?.PlayAttack();
     }
 

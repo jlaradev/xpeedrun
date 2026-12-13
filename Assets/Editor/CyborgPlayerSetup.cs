@@ -523,6 +523,21 @@ public static class CyborgPlayerSetup
                 }
             }
 
+            var audioPlayer = GetOrAddComponent<SeaportAudio>(prefabContents, out created);
+            changed |= created;
+            var serializedAudio = new SerializedObject(audioPlayer);
+            var audioChanged = SetObjectReference(serializedAudio, "playerShotClip",
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Blaster laser.wav"));
+            audioChanged |= SetObjectReference(serializedAudio, "playerDeathClip",
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Dead1.wav"));
+            audioChanged |= SetObjectReference(serializedAudio, "playerDamageClip",
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Dead2.wav"));
+            if (audioChanged)
+            {
+                serializedAudio.ApplyModifiedPropertiesWithoutUndo();
+                changed = true;
+            }
+
             var damageReceiver = prefabContents.GetComponent<PlayerDamageReceiver>();
             if (damageReceiver != null)
             {

@@ -3,6 +3,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Tilemaps;
 
 [InitializeOnLoad]
 public static class SeaportEnemySetup
@@ -11,15 +12,45 @@ public static class SeaportEnemySetup
     private const string NoFrictionMaterialPath = "Assets/Settings/PrototypeNoFriction.physicsMaterial2D";
     private const string ProjectilePrefabPath = "Assets/Prefabs/EnemyProjectile.prefab";
     private const string PatrolPrefabPath = "Assets/Prefabs/PatrolEnemy.prefab";
+    private const string FastPatrolPrefabPath = "Assets/Prefabs/FastPatrolEnemy.prefab";
     private const string ShooterPrefabPath = "Assets/Prefabs/ShooterEnemy.prefab";
     private const string FlyerPrefabPath = "Assets/Prefabs/FlyingEnemy.prefab";
+    private const string BossPrefabPath = "Assets/Prefabs/SeaportBoss.prefab";
+    private const string BossProjectilePrefabPath = "Assets/Prefabs/BossProjectile.prefab";
+    private const string PlayerPrefabPath = "Assets/Prefabs/Player.prefab";
+    private const string AudioFolderPath = "Assets/Audio/";
+    private const string TilesFolder = "Assets/Art/Enviroment/Tileset/Seaport/Tiles";
     private const float PixelsPerUnit = 36f;
     private const float ShotInterval = 2.5f;
     private const float ProjectileSpeed = 6f;
     private const float LineOfSightRetryInterval = 0.15f;
+    private const int BossAndGuardHealth = 30;
+    private const float BossScale = 1.35f;
+    private const float FastPatrolScale = 1.35f;
+    private const float FastPatrolSpeed = 4.8f;
+    private const float FastPatrolRageProjectileSpeed = 6f;
+    private const float FastPatrolRageVolleyInterval = 1.5f;
+    private const float FastPatrolRageMovementSpeedMultiplier = 1.5f;
+    private const float FastPatrolHitFlashDuration = 0.18f;
+    private const float FastPatrolDeathPitch = 0.45f;
+    private const float BossGuardDeathAttackSpeedMultiplier = 2f;
+    private const float BossGuardDeathProjectileSpeedMultiplier = 1.5f;
+    private static readonly Color FastPatrolColor = new Color(1f, 0.28f, 0.28f, 1f);
+    private static readonly Color FastPatrolHitColor = new Color(1f, 0f, 0f, 1f);
+    private static readonly Color FastPatrolRageTint = new Color(1f, 0.65f, 0.4f, 1f);
 
     private static readonly string[] SpriteSheetPaths =
     {
+        "Assets/Art/Enemies/Seaport/1/Attack1.png",
+        "Assets/Art/Enemies/Seaport/1/Attack2.png",
+        "Assets/Art/Enemies/Seaport/1/Attack3.png",
+        "Assets/Art/Enemies/Seaport/1/Attack4.png",
+        "Assets/Art/Enemies/Seaport/1/Death.png",
+        "Assets/Art/Enemies/Seaport/1/Hurt.png",
+        "Assets/Art/Enemies/Seaport/1/Idle.png",
+        "Assets/Art/Enemies/Seaport/1/Projectile.png",
+        "Assets/Art/Enemies/Seaport/1/Special.png",
+        "Assets/Art/Enemies/Seaport/1/Walk.png",
         "Assets/Art/Enemies/Seaport/2/Attack.png",
         "Assets/Art/Enemies/Seaport/2/Death.png",
         "Assets/Art/Enemies/Seaport/2/Hurt.png",
@@ -60,10 +91,13 @@ public static class SeaportEnemySetup
         var flyerFrames = LoadFrames(4);
         var contactFrames = LoadFrames(6);
         var projectileFrames = LoadFrames("Assets/Art/Enemies/Seaport/2/Projectile.png");
+        var bossFrames = LoadBossFrames();
+        var bossProjectileFrames = LoadFrames("Assets/Art/Enemies/Seaport/1/Projectile.png");
         if (!HasRequiredFrames(shooterFrames) || !HasRequiredFrames(flyerFrames) ||
-            !HasRequiredFrames(contactFrames) || projectileFrames.Length == 0)
+            !HasRequiredFrames(contactFrames) || projectileFrames.Length == 0 ||
+            !HasRequiredBossFrames(bossFrames) || bossProjectileFrames.Length == 0)
         {
-            Debug.LogError("Seaport enemy sprites could not be loaded. Check their slicing and import settings.");
+            Debug.LogError("Seaport enemy or boss sprites could not be loaded. Check their slicing and import settings.");
             return;
         }
 
@@ -75,30 +109,39 @@ public static class SeaportEnemySetup
         }
 
         var projectilePrefab = CreateOrUpdateProjectile(projectileFrames[0]);
-        if (projectilePrefab == null)
+        var bossProjectilePrefab = CreateOrUpdateBossProjectile(bossProjectileFrames[0]);
+        if (projectilePrefab == null || bossProjectilePrefab == null)
         {
-            Debug.LogError("The Seaport enemy projectile prefab could not be created.");
+            Debug.LogError("A Seaport projectile prefab could not be created.");
+            return;
+        }
+
+        var bossPrefab = CreateOrUpdateBossPrefab(bossFrames, bossProjectilePrefab);
+        if (bossPrefab == null)
+        {
+            Debug.LogError("The Seaport boss prefab could not be created.");
             return;
         }
 
         var contactPrefab = CreateOrUpdateEnemy<EnemyPatrol>(PatrolPrefabPath, "Seaport6ContactEnemy",
             contactFrames, EnemyKind.Patrol);
+        var fastPatrolPrefab = CreateOrUpdateFastPatrolPrefab(contactPrefab, projectilePrefab);
         var shooterPrefab = CreateOrUpdateEnemy<EnemyShooter>(ShooterPrefabPath, "Seaport2ShooterEnemy",
             shooterFrames, EnemyKind.Shooter);
         var flyerPrefab = CreateOrUpdateEnemy<EnemyFlyer>(FlyerPrefabPath, "Seaport4FlyerEnemy",
             flyerFrames, EnemyKind.Flyer);
-        if (contactPrefab == null || shooterPrefab == null || flyerPrefab == null)
+        if (contactPrefab == null || fastPatrolPrefab == null || shooterPrefab == null || flyerPrefab == null)
         {
             Debug.LogError("One or more Seaport enemy prefabs could not be created.");
             return;
         }
 
         ConfigureShooter(projectilePrefab);
-        var sceneChanged = UpdateArena(contactPrefab, shooterPrefab, flyerPrefab);
+        var sceneChanged = UpdateArena(contactPrefab, fastPatrolPrefab, shooterPrefab, flyerPrefab, bossPrefab);
         if (sceneChanged)
         {
             AssetDatabase.SaveAssets();
-            Debug.Log("Seaport enemies 2, 4, and 6 are configured in SampleScene.");
+            Debug.Log("Seaport procedural rooms and enemy prefabs are configured in SampleScene.");
         }
     }
 
@@ -138,6 +181,35 @@ public static class SeaportEnemySetup
                frames.ContainsKey("Attack") && frames["Attack"].Length > 0 &&
                frames.ContainsKey("Hurt") && frames["Hurt"].Length > 0 &&
                frames.ContainsKey("Death") && frames["Death"].Length > 0;
+    }
+
+    private static Dictionary<string, Sprite[]> LoadBossFrames()
+    {
+        const string folder = "Assets/Art/Enemies/Seaport/1/";
+        var frames = new Dictionary<string, Sprite[]>();
+        AddFrames(frames, folder + "Idle.png");
+        AddFrames(frames, folder + "Walk.png");
+        AddFrames(frames, folder + "Attack1.png");
+        AddFrames(frames, folder + "Attack2.png");
+        AddFrames(frames, folder + "Attack3.png");
+        AddFrames(frames, folder + "Attack4.png");
+        AddFrames(frames, folder + "Special.png");
+        AddFrames(frames, folder + "Hurt.png");
+        AddFrames(frames, folder + "Death.png");
+        frames["Attack"] = frames.TryGetValue("Attack1", out var firstAttack)
+            ? firstAttack
+            : System.Array.Empty<Sprite>();
+        return frames;
+    }
+
+    private static bool HasRequiredBossFrames(Dictionary<string, Sprite[]> frames)
+    {
+        return HasRequiredFrames(frames) &&
+               frames.ContainsKey("Walk") && frames["Walk"].Length > 0 &&
+               frames.ContainsKey("Attack2") && frames["Attack2"].Length > 0 &&
+               frames.ContainsKey("Attack3") && frames["Attack3"].Length > 0 &&
+               frames.ContainsKey("Attack4") && frames["Attack4"].Length > 0 &&
+               frames.ContainsKey("Special") && frames["Special"].Length > 0;
     }
 
     private static Dictionary<string, Sprite[]> LoadFrames(int enemyNumber)
@@ -244,6 +316,7 @@ public static class SeaportEnemySetup
         visual.transform.SetParent(projectileObject.transform, false);
         var renderer = visual.AddComponent<SpriteRenderer>();
         renderer.sprite = sprite;
+        renderer.color = Color.red;
         renderer.sortingOrder = 3;
         CenterVisual(visual.transform, sprite);
 
@@ -251,6 +324,162 @@ public static class SeaportEnemySetup
         var prefab = PrefabUtility.SaveAsPrefabAsset(projectileObject, ProjectilePrefabPath);
         Object.DestroyImmediate(projectileObject);
         return prefab != null ? prefab.GetComponent<EnemyProjectile>() : projectile;
+    }
+
+    private static BossProjectile CreateOrUpdateBossProjectile(Sprite sprite)
+    {
+        var existing = AssetDatabase.LoadAssetAtPath<GameObject>(BossProjectilePrefabPath);
+        if (existing != null && existing.GetComponent<BossProjectile>() != null &&
+            existing.GetComponentInChildren<SpriteRenderer>() != null &&
+            existing.GetComponentInChildren<SpriteRenderer>().sprite == sprite)
+        {
+            return existing.GetComponent<BossProjectile>();
+        }
+
+        var projectileObject = new GameObject("BossProjectile");
+        var body = projectileObject.AddComponent<Rigidbody2D>();
+        body.gravityScale = 0f;
+        body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+        body.constraints = RigidbodyConstraints2D.FreezeRotation;
+
+        var collider = projectileObject.AddComponent<CircleCollider2D>();
+        collider.isTrigger = true;
+        collider.radius = Mathf.Max(sprite.bounds.extents.x, sprite.bounds.extents.y);
+
+        var visual = new GameObject("Visual");
+        visual.transform.SetParent(projectileObject.transform, false);
+        var renderer = visual.AddComponent<SpriteRenderer>();
+        renderer.sprite = sprite;
+        renderer.color = Color.red;
+        renderer.sortingOrder = 3;
+        CenterVisual(visual.transform, sprite);
+
+        var projectile = projectileObject.AddComponent<BossProjectile>();
+        var serializedProjectile = new SerializedObject(projectile);
+        serializedProjectile.FindProperty("damage").intValue = 2;
+        serializedProjectile.FindProperty("lifetime").floatValue = 10f;
+        serializedProjectile.ApplyModifiedPropertiesWithoutUndo();
+        var prefab = PrefabUtility.SaveAsPrefabAsset(projectileObject, BossProjectilePrefabPath);
+        Object.DestroyImmediate(projectileObject);
+        return prefab != null ? prefab.GetComponent<BossProjectile>() : projectile;
+    }
+
+    private static GameObject CreateOrUpdateBossPrefab(Dictionary<string, Sprite[]> frames,
+        BossProjectile projectilePrefab)
+    {
+        var existing = AssetDatabase.LoadAssetAtPath<GameObject>(BossPrefabPath);
+        if (IsBossPrefabConfigured(existing, frames, projectilePrefab))
+        {
+            return existing;
+        }
+
+        var bossObject = new GameObject("SeaportBoss");
+        bossObject.transform.localScale = Vector3.one * BossScale;
+        var body = bossObject.AddComponent<Rigidbody2D>();
+        body.mass = 50f;
+        body.gravityScale = 3f;
+        body.constraints = RigidbodyConstraints2D.FreezeRotation;
+        body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+
+        var collider = bossObject.AddComponent<BoxCollider2D>();
+        collider.size = new Vector2(0.9f, 1.05f);
+        collider.sharedMaterial = AssetDatabase.LoadAssetAtPath<PhysicsMaterial2D>(NoFrictionMaterialPath);
+
+        var visual = new GameObject("Visual");
+        visual.transform.SetParent(bossObject.transform, false);
+        var renderer = visual.AddComponent<SpriteRenderer>();
+        renderer.sprite = frames["Idle"][0];
+        renderer.sortingOrder = 1;
+        CenterVisual(visual.transform, frames["Idle"][0], collider, true);
+
+        var health = bossObject.AddComponent<Health>();
+        var serializedHealth = new SerializedObject(health);
+        serializedHealth.FindProperty("maxHealth").intValue = BossAndGuardHealth;
+        serializedHealth.FindProperty("destroyOnDeath").boolValue = false;
+        serializedHealth.FindProperty("tintOnDeath").boolValue = false;
+        serializedHealth.ApplyModifiedPropertiesWithoutUndo();
+
+        var animator = bossObject.AddComponent<EnemySpriteAnimator>();
+        ConfigureAnimator(animator, renderer, visual.transform, frames["Idle"], frames["Walk"],
+            frames["Attack3"], null, frames["Death"], true);
+        var serializedAnimator = new SerializedObject(animator);
+        serializedAnimator.FindProperty("attackFramesPerSecond").floatValue = 8f;
+        serializedAnimator.FindProperty("movingFramesPerSecond").floatValue = 7f;
+        serializedAnimator.ApplyModifiedPropertiesWithoutUndo();
+
+        var boss = bossObject.AddComponent<SeaportBoss>();
+        ConfigureBossBehaviour(boss, animator, projectilePrefab, frames);
+        ConfigureAudio(bossObject.AddComponent<SeaportAudio>(), null, null, null, null,
+            LoadAudioClip("Explosion2.wav"), LoadAudioClip("Press.wav"), LoadAudioClip("Blaster laser.wav"));
+        var prefab = PrefabUtility.SaveAsPrefabAsset(bossObject, BossPrefabPath);
+        Object.DestroyImmediate(bossObject);
+        return prefab;
+    }
+
+    private static bool IsBossPrefabConfigured(GameObject prefab, Dictionary<string, Sprite[]> frames,
+        BossProjectile projectilePrefab)
+    {
+        if (prefab == null || prefab.GetComponent<SeaportBoss>() == null || prefab.GetComponent<Health>() == null ||
+            prefab.GetComponent<EnemySpriteAnimator>() == null || prefab.GetComponent<BoxCollider2D>() == null ||
+            prefab.GetComponent<Rigidbody2D>() == null)
+        {
+            return false;
+        }
+
+        var animator = prefab.GetComponent<EnemySpriteAnimator>();
+        var serializedAnimator = new SerializedObject(animator);
+        var serializedBoss = new SerializedObject(prefab.GetComponent<SeaportBoss>());
+        var serializedHealth = new SerializedObject(prefab.GetComponent<Health>());
+        var audioConfigured = IsAudioConfigured(prefab.GetComponent<SeaportAudio>(), EnemyKind.Boss);
+        var renderer = prefab.GetComponentInChildren<SpriteRenderer>();
+        var collider = prefab.GetComponent<BoxCollider2D>();
+        return renderer != null && renderer.sprite != null && collider != null && audioConfigured &&
+               Mathf.Approximately(prefab.transform.localScale.x, BossScale) &&
+               Mathf.Approximately(prefab.transform.localScale.y, BossScale) &&
+               SpritesMatch(serializedAnimator.FindProperty("idleFrames"), frames["Idle"]) &&
+               SpritesMatch(serializedAnimator.FindProperty("movingFrames"), frames["Walk"]) &&
+               SpritesMatch(serializedAnimator.FindProperty("attackFrames"), frames["Attack3"]) &&
+               SpritesMatch(serializedAnimator.FindProperty("hurtFrames"), null) &&
+               SpritesMatch(serializedAnimator.FindProperty("deathFrames"), frames["Death"]) &&
+               serializedAnimator.FindProperty("playHurtAnimation").boolValue &&
+               SpritesMatch(serializedBoss.FindProperty("attack3Frames"), frames["Attack3"]) &&
+               SpritesMatch(serializedBoss.FindProperty("attack4Frames"), frames["Attack4"]) &&
+               SpritesMatch(serializedBoss.FindProperty("specialFrames"), frames["Special"]) &&
+               serializedBoss.FindProperty("projectilePrefab").objectReferenceValue == projectilePrefab &&
+               Mathf.Approximately(serializedBoss.FindProperty("moveSpeed").floatValue, 2f) &&
+               Mathf.Approximately(serializedBoss.FindProperty("detectionRange").floatValue, 24f) &&
+               Mathf.Approximately(serializedBoss.FindProperty("buffAttackSpeedMultiplier").floatValue, 1.6f) &&
+               Mathf.Approximately(serializedBoss.FindProperty("buffMovementSpeedMultiplier").floatValue, 1.6f) &&
+               Mathf.Approximately(serializedBoss.FindProperty("guardDeathAttackSpeedMultiplier").floatValue,
+                   BossGuardDeathAttackSpeedMultiplier) &&
+               Mathf.Approximately(serializedBoss.FindProperty("guardDeathProjectileSpeedMultiplier").floatValue,
+                   BossGuardDeathProjectileSpeedMultiplier) &&
+               serializedBoss.FindProperty("shieldTint").colorValue == new Color(0.25f, 0.65f, 1f, 1f) &&
+               serializedHealth.FindProperty("maxHealth").intValue == 30 &&
+               Mathf.Approximately(serializedAnimator.FindProperty("attackFramesPerSecond").floatValue, 8f) &&
+               (renderer.transform.localPosition - GetVisualPosition(renderer.sprite, collider, true)).sqrMagnitude <=
+               0.000001f;
+    }
+
+    private static void ConfigureBossBehaviour(SeaportBoss boss, EnemySpriteAnimator animator,
+        BossProjectile projectilePrefab, Dictionary<string, Sprite[]> frames)
+    {
+        var serializedBoss = new SerializedObject(boss);
+        serializedBoss.FindProperty("spriteAnimator").objectReferenceValue = animator;
+        serializedBoss.FindProperty("projectilePrefab").objectReferenceValue = projectilePrefab;
+        serializedBoss.FindProperty("moveSpeed").floatValue = 2f;
+        serializedBoss.FindProperty("detectionRange").floatValue = 24f;
+        serializedBoss.FindProperty("buffAttackSpeedMultiplier").floatValue = 1.6f;
+        serializedBoss.FindProperty("buffMovementSpeedMultiplier").floatValue = 1.6f;
+        serializedBoss.FindProperty("guardDeathAttackSpeedMultiplier").floatValue =
+            BossGuardDeathAttackSpeedMultiplier;
+        serializedBoss.FindProperty("guardDeathProjectileSpeedMultiplier").floatValue =
+            BossGuardDeathProjectileSpeedMultiplier;
+        serializedBoss.FindProperty("shieldTint").colorValue = new Color(0.25f, 0.65f, 1f, 1f);
+        SetSprites(serializedBoss, "attack3Frames", frames["Attack3"]);
+        SetSprites(serializedBoss, "attack4Frames", frames["Attack4"]);
+        SetSprites(serializedBoss, "specialFrames", frames["Special"]);
+        serializedBoss.ApplyModifiedPropertiesWithoutUndo();
     }
 
     private static GameObject CreateOrUpdateEnemy<T>(string prefabPath, string objectName,
@@ -306,6 +535,7 @@ public static class SeaportEnemySetup
 
         var health = enemyObject.AddComponent<Health>();
         ConfigureHealth(health);
+        ConfigureEnemyAudio(enemyObject.AddComponent<SeaportAudio>(), kind);
         var contactDamage = enemyObject.AddComponent<EnemyContactDamage>();
         ConfigureContactDamage(contactDamage, attackOnProximity);
 
@@ -318,6 +548,142 @@ public static class SeaportEnemySetup
         var prefab = PrefabUtility.SaveAsPrefabAsset(enemyObject, prefabPath);
         Object.DestroyImmediate(enemyObject);
         return prefab;
+    }
+
+    private static GameObject CreateOrUpdateFastPatrolPrefab(GameObject contactPrefab,
+        EnemyProjectile rageProjectilePrefab)
+    {
+        if (contactPrefab == null || rageProjectilePrefab == null)
+        {
+            return null;
+        }
+
+        var existing = AssetDatabase.LoadAssetAtPath<GameObject>(FastPatrolPrefabPath);
+        if (IsConfiguredFastPatrolPrefab(existing, contactPrefab, rageProjectilePrefab))
+        {
+            return existing;
+        }
+
+        var contents = PrefabUtility.LoadPrefabContents(PatrolPrefabPath);
+        try
+        {
+            contents.name = "SeaportRedFastContactEnemy";
+            contents.transform.localScale = Vector3.one * FastPatrolScale;
+            var patrol = contents.GetComponent<EnemyPatrol>();
+            var serializedPatrol = new SerializedObject(patrol);
+            serializedPatrol.FindProperty("speed").floatValue = FastPatrolSpeed;
+            serializedPatrol.FindProperty("initialDirection").intValue = -1;
+            serializedPatrol.ApplyModifiedPropertiesWithoutUndo();
+
+            var health = contents.GetComponent<Health>();
+            if (health == null)
+            {
+                return null;
+            }
+
+            var serializedHealth = new SerializedObject(health);
+            serializedHealth.FindProperty("maxHealth").intValue = BossAndGuardHealth;
+            serializedHealth.FindProperty("hitColor").colorValue = FastPatrolHitColor;
+            serializedHealth.FindProperty("hitFlashDuration").floatValue = FastPatrolHitFlashDuration;
+            serializedHealth.ApplyModifiedPropertiesWithoutUndo();
+
+            var serializedAudio = new SerializedObject(contents.GetComponent<SeaportAudio>());
+            serializedAudio.FindProperty("enemyDeathPitch").floatValue = FastPatrolDeathPitch;
+            serializedAudio.ApplyModifiedPropertiesWithoutUndo();
+
+            var serializedAnimator = new SerializedObject(contents.GetComponent<EnemySpriteAnimator>());
+            serializedAnimator.FindProperty("playHurtAnimation").boolValue = false;
+            serializedAnimator.ApplyModifiedPropertiesWithoutUndo();
+
+            serializedPatrol = new SerializedObject(patrol);
+            serializedPatrol.FindProperty("rageProjectilePrefab").objectReferenceValue = rageProjectilePrefab;
+            serializedPatrol.FindProperty("rageProjectileSpeed").floatValue = FastPatrolRageProjectileSpeed;
+            serializedPatrol.FindProperty("rageVolleyInterval").floatValue = FastPatrolRageVolleyInterval;
+            serializedPatrol.FindProperty("rageMovementSpeedMultiplier").floatValue =
+                FastPatrolRageMovementSpeedMultiplier;
+            serializedPatrol.FindProperty("rageTint").colorValue = FastPatrolRageTint;
+            serializedPatrol.ApplyModifiedPropertiesWithoutUndo();
+
+            var renderer = contents.GetComponentInChildren<SpriteRenderer>();
+            if (renderer == null)
+            {
+                return null;
+            }
+
+            renderer.color = FastPatrolColor;
+            return PrefabUtility.SaveAsPrefabAsset(contents, FastPatrolPrefabPath);
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(contents);
+        }
+    }
+
+    private static bool IsConfiguredFastPatrolPrefab(GameObject prefab, GameObject contactPrefab,
+        EnemyProjectile rageProjectilePrefab)
+    {
+        if (prefab == null || contactPrefab == null || prefab.GetComponent<EnemyPatrol>() == null ||
+            prefab.GetComponent<Health>() == null || prefab.GetComponent<EnemyContactDamage>() == null ||
+            prefab.GetComponent<EnemySpriteAnimator>() == null || prefab.GetComponent<BoxCollider2D>() == null ||
+            prefab.GetComponent<Rigidbody2D>() == null ||
+            !IsAudioConfigured(prefab.GetComponent<SeaportAudio>(), EnemyKind.Patrol, FastPatrolDeathPitch))
+        {
+            return false;
+        }
+
+        var serializedPatrol = new SerializedObject(prefab.GetComponent<EnemyPatrol>());
+        var serializedHealth = new SerializedObject(prefab.GetComponent<Health>());
+        var serializedAnimator = new SerializedObject(prefab.GetComponent<EnemySpriteAnimator>());
+        var renderer = prefab.GetComponentInChildren<SpriteRenderer>();
+        var sourceAnimator = new SerializedObject(contactPrefab.GetComponent<EnemySpriteAnimator>());
+        var fastAnimator = new SerializedObject(prefab.GetComponent<EnemySpriteAnimator>());
+        var animationMatches = SerializedSpritesMatch(fastAnimator.FindProperty("idleFrames"),
+                                   sourceAnimator.FindProperty("idleFrames")) &&
+                               SerializedSpritesMatch(fastAnimator.FindProperty("movingFrames"),
+                                   sourceAnimator.FindProperty("movingFrames")) &&
+                               SerializedSpritesMatch(fastAnimator.FindProperty("attackFrames"),
+                                   sourceAnimator.FindProperty("attackFrames")) &&
+                               SerializedSpritesMatch(fastAnimator.FindProperty("hurtFrames"),
+                                   sourceAnimator.FindProperty("hurtFrames")) &&
+                               SerializedSpritesMatch(fastAnimator.FindProperty("deathFrames"),
+                                   sourceAnimator.FindProperty("deathFrames"));
+        return renderer != null && renderer.color == FastPatrolColor && animationMatches &&
+               Mathf.Approximately(prefab.transform.localScale.x, FastPatrolScale) &&
+               Mathf.Approximately(prefab.transform.localScale.y, FastPatrolScale) &&
+               !serializedAnimator.FindProperty("playHurtAnimation").boolValue &&
+               Mathf.Approximately(serializedPatrol.FindProperty("speed").floatValue, FastPatrolSpeed) &&
+               serializedHealth.FindProperty("maxHealth").intValue == BossAndGuardHealth &&
+               serializedHealth.FindProperty("hitColor").colorValue == FastPatrolHitColor &&
+               Mathf.Approximately(serializedHealth.FindProperty("hitFlashDuration").floatValue,
+                   FastPatrolHitFlashDuration) &&
+               serializedPatrol.FindProperty("rageProjectilePrefab").objectReferenceValue == rageProjectilePrefab &&
+               Mathf.Approximately(serializedPatrol.FindProperty("rageProjectileSpeed").floatValue,
+                   FastPatrolRageProjectileSpeed) &&
+               Mathf.Approximately(serializedPatrol.FindProperty("rageVolleyInterval").floatValue,
+                   FastPatrolRageVolleyInterval) &&
+               Mathf.Approximately(serializedPatrol.FindProperty("rageMovementSpeedMultiplier").floatValue,
+                   FastPatrolRageMovementSpeedMultiplier) &&
+               serializedPatrol.FindProperty("rageTint").colorValue == FastPatrolRageTint &&
+               serializedPatrol.FindProperty("initialDirection").intValue == -1;
+    }
+
+    private static bool SerializedSpritesMatch(SerializedProperty first, SerializedProperty second)
+    {
+        if (first == null || second == null || first.arraySize != second.arraySize)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < first.arraySize; i++)
+        {
+            if (first.GetArrayElementAtIndex(i).objectReferenceValue !=
+                second.GetArrayElementAtIndex(i).objectReferenceValue)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool IsConfigured(GameObject prefab, System.Type behaviourType, Sprite[] idleFrames,
@@ -333,7 +699,9 @@ public static class SeaportEnemySetup
 
         var serializedAnimator = new SerializedObject(prefab.GetComponent<EnemySpriteAnimator>());
         var serializedContactDamage = new SerializedObject(prefab.GetComponent<EnemyContactDamage>());
+        var audioConfigured = IsAudioConfigured(prefab.GetComponent<SeaportAudio>(), kind);
         var alignmentProperty = serializedAnimator.FindProperty("alignVisualToColliderBottom");
+        var hurtAnimationProperty = serializedAnimator.FindProperty("playHurtAnimation");
         var proximityProperty = serializedContactDamage.FindProperty("attackOnProximity");
         var renderer = prefab.GetComponentInChildren<SpriteRenderer>();
         var collider = prefab.GetComponent<BoxCollider2D>();
@@ -353,7 +721,8 @@ public static class SeaportEnemySetup
                            SpritesMatch(serializedAnimator.FindProperty("attackFrames"), attackFrames) &&
                            SpritesMatch(serializedAnimator.FindProperty("hurtFrames"), hurtFrames) &&
                            SpritesMatch(serializedAnimator.FindProperty("deathFrames"), deathFrames);
-        if (alignmentProperty == null || alignmentProperty.boolValue != alignVisualToColliderBottom ||
+        if (!audioConfigured || alignmentProperty == null || alignmentProperty.boolValue != alignVisualToColliderBottom ||
+            hurtAnimationProperty == null || !hurtAnimationProperty.boolValue ||
             proximityProperty == null || proximityProperty.boolValue != attackOnProximity || !spritesMatch)
         {
             return false;
@@ -410,6 +779,95 @@ public static class SeaportEnemySetup
         serializedHealth.ApplyModifiedPropertiesWithoutUndo();
     }
 
+    private static void ConfigureEnemyAudio(SeaportAudio audioPlayer, EnemyKind kind)
+    {
+        var dogAttackClip = kind == EnemyKind.Patrol ? LoadAudioClip("Bark5.wav") : null;
+        var flyerAttackClip = kind == EnemyKind.Flyer ? LoadAudioClip("Engine_loopable.wav") : null;
+        var projectileShotClip = kind == EnemyKind.Patrol || kind == EnemyKind.Shooter
+            ? LoadAudioClip("Blaster laser.wav")
+            : null;
+        var enemyDeathClip = kind switch
+        {
+            EnemyKind.Patrol => LoadAudioClip("Hovering_robot_sting.wav"),
+            EnemyKind.Shooter => LoadAudioClip("Punch.wav"),
+            EnemyKind.Flyer => LoadAudioClip("Explosion.wav"),
+            _ => null
+        };
+
+        ConfigureAudio(audioPlayer, null, null, dogAttackClip, flyerAttackClip, enemyDeathClip, null,
+            projectileShotClip);
+    }
+
+    private static void ConfigureAudio(SeaportAudio audioPlayer, AudioClip playerShotClip,
+        AudioClip playerDeathClip, AudioClip dogAttackClip, AudioClip flyerAttackClip, AudioClip enemyDeathClip,
+        AudioClip bossMeleeClip, AudioClip projectileShotClip = null, float enemyDeathPitch = 1f)
+    {
+        var serializedAudio = new SerializedObject(audioPlayer);
+        SetObjectReference(serializedAudio, "playerShotClip", playerShotClip);
+        SetObjectReference(serializedAudio, "playerDeathClip", playerDeathClip);
+        SetObjectReference(serializedAudio, "dogAttackClip", dogAttackClip);
+        SetObjectReference(serializedAudio, "flyerAttackClip", flyerAttackClip);
+        SetObjectReference(serializedAudio, "enemyDeathClip", enemyDeathClip);
+        SetObjectReference(serializedAudio, "bossMeleeClip", bossMeleeClip);
+        SetObjectReference(serializedAudio, "doorCloseClip", null);
+        SetObjectReference(serializedAudio, "projectileShotClip", projectileShotClip);
+        SetFloat(serializedAudio, "enemyDeathPitch", enemyDeathPitch);
+        SetFloat(serializedAudio, "flyerAttackTailDuration", 0.65f);
+        serializedAudio.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    private static bool IsAudioConfigured(SeaportAudio audioPlayer, EnemyKind kind, float enemyDeathPitch = 1f)
+    {
+        if (audioPlayer == null)
+        {
+            return false;
+        }
+
+        AudioClip dogAttackClip = null;
+        AudioClip flyerAttackClip = null;
+        AudioClip enemyDeathClip = null;
+        AudioClip bossMeleeClip = null;
+        AudioClip projectileShotClip = null;
+        switch (kind)
+        {
+            case EnemyKind.Patrol:
+                dogAttackClip = LoadAudioClip("Bark5.wav");
+                enemyDeathClip = LoadAudioClip("Hovering_robot_sting.wav");
+                projectileShotClip = LoadAudioClip("Blaster laser.wav");
+                break;
+            case EnemyKind.Shooter:
+                enemyDeathClip = LoadAudioClip("Punch.wav");
+                projectileShotClip = LoadAudioClip("Blaster laser.wav");
+                break;
+            case EnemyKind.Flyer:
+                flyerAttackClip = LoadAudioClip("Engine_loopable.wav");
+                enemyDeathClip = LoadAudioClip("Explosion.wav");
+                break;
+            case EnemyKind.Boss:
+                enemyDeathClip = LoadAudioClip("Explosion2.wav");
+                bossMeleeClip = LoadAudioClip("Press.wav");
+                projectileShotClip = LoadAudioClip("Blaster laser.wav");
+                break;
+        }
+
+        var serializedAudio = new SerializedObject(audioPlayer);
+        return serializedAudio.FindProperty("playerShotClip").objectReferenceValue == null &&
+               serializedAudio.FindProperty("playerDeathClip").objectReferenceValue == null &&
+               serializedAudio.FindProperty("dogAttackClip").objectReferenceValue == dogAttackClip &&
+               serializedAudio.FindProperty("flyerAttackClip").objectReferenceValue == flyerAttackClip &&
+               serializedAudio.FindProperty("enemyDeathClip").objectReferenceValue == enemyDeathClip &&
+               serializedAudio.FindProperty("bossMeleeClip").objectReferenceValue == bossMeleeClip &&
+               serializedAudio.FindProperty("doorCloseClip").objectReferenceValue == null &&
+               serializedAudio.FindProperty("projectileShotClip").objectReferenceValue == projectileShotClip &&
+               Mathf.Approximately(serializedAudio.FindProperty("enemyDeathPitch").floatValue, enemyDeathPitch) &&
+               Mathf.Approximately(serializedAudio.FindProperty("flyerAttackTailDuration").floatValue, 0.65f);
+    }
+
+    private static AudioClip LoadAudioClip(string fileName)
+    {
+        return AssetDatabase.LoadAssetAtPath<AudioClip>(AudioFolderPath + fileName);
+    }
+
     private static void ConfigureAnimator(EnemySpriteAnimator animator, SpriteRenderer renderer, Transform visual,
         Sprite[] idleFrames, Sprite[] movingFrames, Sprite[] attackFrames, Sprite[] hurtFrames, Sprite[] deathFrames,
         bool alignVisualToColliderBottom)
@@ -418,6 +876,7 @@ public static class SeaportEnemySetup
         serializedAnimator.FindProperty("spriteRenderer").objectReferenceValue = renderer;
         serializedAnimator.FindProperty("visualTransform").objectReferenceValue = visual;
         serializedAnimator.FindProperty("alignVisualToColliderBottom").boolValue = alignVisualToColliderBottom;
+        serializedAnimator.FindProperty("playHurtAnimation").boolValue = true;
         SetSprites(serializedAnimator, "idleFrames", idleFrames);
         SetSprites(serializedAnimator, "movingFrames", movingFrames);
         SetSprites(serializedAnimator, "attackFrames", attackFrames);
@@ -540,7 +999,8 @@ public static class SeaportEnemySetup
         return true;
     }
 
-    private static bool UpdateArena(GameObject contactPrefab, GameObject shooterPrefab, GameObject flyerPrefab)
+    private static bool UpdateArena(GameObject contactPrefab, GameObject fastPatrolPrefab,
+        GameObject shooterPrefab, GameObject flyerPrefab, GameObject bossPrefab)
     {
         var scene = SceneManager.GetSceneByPath(ScenePath);
         var openedForSetup = !scene.IsValid() || !scene.isLoaded;
@@ -558,12 +1018,31 @@ public static class SeaportEnemySetup
                 return false;
             }
 
-            var changed = EnsureEnemyInstance(arena.transform, scene, contactPrefab, "Enemy Patrol",
-                new Vector3(-6.5f, -6.08f, 0f));
-            changed |= EnsureEnemyInstance(arena.transform, scene, shooterPrefab, "Enemy Shooter",
-                new Vector3(8.5f, -1.58f, 0f));
-            changed |= EnsureEnemyInstance(arena.transform, scene, flyerPrefab, "Enemy Flyer",
-                new Vector3(-1f, 2.92f, 0f));
+            var changed = RemoveOldEnemyInstance(arena.transform, "Enemy Patrol");
+            changed |= RemoveOldEnemyInstance(arena.transform, "Enemy Shooter");
+            changed |= RemoveOldEnemyInstance(arena.transform, "Enemy Flyer");
+            changed |= RemoveOldEnemyInstance(arena.transform, "Seaport Boss");
+
+            var generator = arena.GetComponent<SeaportLevelGenerator>();
+            if (generator == null)
+            {
+                generator = arena.AddComponent<SeaportLevelGenerator>();
+                changed = true;
+            }
+
+            var gridTransform = arena.transform.Find("Seaport Tilemap Grid");
+            var tilemapTransform = gridTransform != null ? gridTransform.Find("Seaport Terrain") : null;
+            var terrainGrid = gridTransform != null ? gridTransform.GetComponent<Grid>() : null;
+            var terrain = tilemapTransform != null ? tilemapTransform.GetComponent<Tilemap>() : null;
+            var playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
+            changed |= generator.Configure(terrainGrid, terrain, LoadTerrainTiles(), playerPrefab, contactPrefab,
+                fastPatrolPrefab, shooterPrefab, flyerPrefab, bossPrefab,
+                AssetDatabase.LoadAssetAtPath<AudioClip>(AudioFolderPath + "Push_slide_door.wav"),
+                LoadAudioClip("Track Lab.wav"), LoadAudioClip("Track Industrial.wav"));
+            if (changed)
+            {
+                EditorUtility.SetDirty(generator);
+            }
 
             if (changed)
             {
@@ -595,27 +1074,32 @@ public static class SeaportEnemySetup
         return null;
     }
 
-    private static bool EnsureEnemyInstance(Transform arena, Scene scene, GameObject prefab, string objectName,
-        Vector3 position)
+
+    private static bool RemoveOldEnemyInstance(Transform arena, string objectName)
     {
-        var enemy = arena.Find(objectName);
-        var changed = false;
-        if (enemy == null)
+        var existing = arena.Find(objectName);
+        if (existing == null)
         {
-            var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
-            instance.name = objectName;
-            instance.transform.SetParent(arena, false);
-            enemy = instance.transform;
-            changed = true;
+            return false;
         }
 
-        if (enemy.localPosition != position)
+        Undo.DestroyObjectImmediate(existing.gameObject);
+        return true;
+    }
+
+    private static Tile[] LoadTerrainTiles()
+    {
+        var tiles = new Tile[13];
+        for (var tileNumber = 1; tileNumber <= tiles.Length; tileNumber++)
         {
-            enemy.localPosition = position;
-            changed = true;
+            var index = tileNumber - 1;
+            var column = index % 5;
+            var row = 3 - index / 5;
+            var path = $"{TilesFolder}/Tileset_r{row:00}_c{column:00}.asset";
+            tiles[index] = AssetDatabase.LoadAssetAtPath<Tile>(path);
         }
 
-        return changed;
+        return tiles;
     }
 
     private static void CenterVisual(Transform visual, Sprite sprite)
@@ -643,6 +1127,7 @@ public static class SeaportEnemySetup
     {
         Patrol,
         Shooter,
-        Flyer
+        Flyer,
+        Boss
     }
 }

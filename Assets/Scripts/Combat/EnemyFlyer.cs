@@ -18,11 +18,13 @@ public class EnemyFlyer : MonoBehaviour
     private PlayerDamageReceiver player;
     private Health health;
     private EnemySpriteAnimator spriteAnimator;
+    private SeaportAudio audioPlayer;
     private Vector2 hoverPosition;
     private Vector2 attackDirection;
     private float attackStartedAt;
     private float nextAttackAt;
     private float approachSide = 1f;
+    private bool attackSoundPlayed;
     private FlightState state;
 
     private enum FlightState
@@ -37,14 +39,50 @@ public class EnemyFlyer : MonoBehaviour
         body = GetComponent<Rigidbody2D>();
         health = GetComponent<Health>();
         spriteAnimator = GetComponent<EnemySpriteAnimator>();
+        audioPlayer = GetComponent<SeaportAudio>();
     }
 
     private void Start()
     {
         player = FindAnyObjectByType<PlayerDamageReceiver>();
+        IgnoreCollisionsWithEnemies();
         hoverPosition = body.position;
         body.gravityScale = 0f;
         spriteAnimator?.SetMoving(false);
+    }
+
+    private void IgnoreCollisionsWithEnemies()
+    {
+        var enemyHealths = FindObjectsByType<Health>();
+        var flyerColliders = GetComponentsInChildren<Collider2D>();
+        foreach (var enemyHealth in enemyHealths)
+        {
+            if (enemyHealth == null || enemyHealth.transform == transform ||
+                enemyHealth.GetComponentInParent<PlayerDamageReceiver>() != null)
+            {
+                continue;
+            }
+
+            var enemyColliders = enemyHealth.GetComponentsInChildren<Collider2D>();
+            foreach (var flyerCollider in flyerColliders)
+            {
+                if (flyerCollider == null || !flyerCollider.isActiveAndEnabled)
+                {
+                    continue;
+                }
+
+                foreach (var enemyCollider in enemyColliders)
+                {
+                    if (enemyCollider == null || !enemyCollider.isActiveAndEnabled ||
+                        flyerCollider.attachedRigidbody == enemyCollider.attachedRigidbody)
+                    {
+                        continue;
+                    }
+
+                    Physics2D.IgnoreCollision(flyerCollider, enemyCollider, true);
+                }
+            }
+        }
     }
 
     private void Update()
@@ -56,6 +94,12 @@ public class EnemyFlyer : MonoBehaviour
 
         if (state == FlightState.Diving)
         {
+            if (!attackSoundPlayed && spriteAnimator != null && spriteAnimator.AttackProgress >= 0.2f)
+            {
+                attackSoundPlayed = true;
+                audioPlayer?.PlayFlyerAttackTail();
+            }
+
             if (Time.time - attackStartedAt >= Mathf.Max(0.5f, maxAttackDuration))
             {
                 FinishAttack();
@@ -139,6 +183,12 @@ public class EnemyFlyer : MonoBehaviour
                 continue;
             }
 
+            if (hitCollider.GetComponentInParent<Health>() != null &&
+                hitCollider.GetComponentInParent<PlayerDamageReceiver>() == null)
+            {
+                continue;
+            }
+
             if (hit.distance < nearestHitDistance)
             {
                 nearestHitDistance = hit.distance;
@@ -162,6 +212,7 @@ public class EnemyFlyer : MonoBehaviour
         attackDirection = new Vector2(offset.x, -Mathf.Max(0.5f, Mathf.Abs(offset.y))).normalized;
         state = FlightState.Diving;
         attackStartedAt = Time.time;
+        attackSoundPlayed = false;
         spriteAnimator?.SetMoving(false);
         spriteAnimator?.SetFacingDirection(attackDirection.x < 0f ? -1 : 1);
         spriteAnimator?.PlayAttack(true);
@@ -171,6 +222,7 @@ public class EnemyFlyer : MonoBehaviour
     private void FinishAttack()
     {
         state = FlightState.Approach;
+        audioPlayer?.StopFlyerAttack();
         body.linearVelocity = Vector2.zero;
         hoverPosition = body.position;
         nextAttackAt = Time.time + Mathf.Max(0.1f, attackCooldown);

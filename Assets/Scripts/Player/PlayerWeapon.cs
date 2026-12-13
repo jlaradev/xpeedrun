@@ -12,12 +12,14 @@ public class PlayerWeapon : MonoBehaviour
 
     private PlayerInputHandler inputHandler;
     private PlayerLocomotion locomotion;
+    private SeaportAudio audioPlayer;
     private Coroutine muzzleFlashRoutine;
 
     private void Awake()
     {
         inputHandler = GetComponent<PlayerInputHandler>();
         locomotion = GetComponent<PlayerLocomotion>();
+        audioPlayer = GetComponent<SeaportAudio>();
     }
 
     private void OnEnable()
@@ -69,6 +71,7 @@ public class PlayerWeapon : MonoBehaviour
             : transform.position + Vector3.right * (direction * spawnOffset);
         var projectile = Instantiate(projectilePrefab, spawnPosition, Quaternion.identity);
         projectile.Initialize(direction, transform);
+        audioPlayer?.PlayPlayerShot();
         PlayMuzzleFlash();
     }
 
