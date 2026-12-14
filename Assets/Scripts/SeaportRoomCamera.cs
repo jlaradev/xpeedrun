@@ -29,6 +29,7 @@ public class SeaportRoomCamera : MonoBehaviour
     private void Awake()
     {
         sceneCamera = GetComponent<Camera>();
+        sceneCamera.eventMask = 0;
     }
 
     public void Initialize(Transform followTarget, Bounds mainBounds, Bounds bossBounds, Bounds bossZoomBounds)

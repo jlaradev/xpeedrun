@@ -37,6 +37,8 @@ public class SeaportMenuAudio : MonoBehaviour
         audioSource.loop = false;
         audioSource.spatialBlend = 0f;
         audioSource.ignoreListenerPause = true;
+        var volumeController = gameObject.AddComponent<SeaportAudioSourceVolume>();
+        volumeController.Configure(SeaportAudioCategory.Sfx);
     }
 
     private void OnDestroy()

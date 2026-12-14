@@ -16,6 +16,7 @@ public class SeaportHealthHud : MonoBehaviour
     private Sprite[] timerDigitSprites;
     private Image[] timerDigitImages;
     private Font timerFont;
+    private RectTransform runTimerPanel;
     private double runElapsedTime;
     private double runStartedAt;
     private bool runTimerStopped;
@@ -49,8 +50,10 @@ public class SeaportHealthHud : MonoBehaviour
         {
             cursorSprite.texture.filterMode = FilterMode.Point;
             Cursor.SetCursor(cursorSprite.texture, Vector2.zero, CursorMode.Auto);
-            Cursor.visible = true;
         }
+
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = false;
 
         var canvas = GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -102,7 +105,27 @@ public class SeaportHealthHud : MonoBehaviour
 
     public void StopRunTimer()
     {
+        if (runTimerStopped)
+        {
+            return;
+        }
+
+        runElapsedTime = Time.realtimeSinceStartupAsDouble - runStartedAt;
+        UpdateRunTimer();
         runTimerStopped = true;
+    }
+
+    public long GetRunElapsedMilliseconds()
+    {
+        return (long)Math.Floor(runElapsedTime * 1000d);
+    }
+
+    public void HideRunTimerPanel()
+    {
+        if (runTimerPanel != null)
+        {
+            runTimerPanel.gameObject.SetActive(false);
+        }
     }
 
     public void ShowEncounterBars()
@@ -128,8 +151,9 @@ public class SeaportHealthHud : MonoBehaviour
 
     private void CreateRunTimerPanel()
     {
-        var panel = CreatePanel("Run Timer Panel", new Vector2(1f, 0f), new Vector2(-24f, 24f),
+        runTimerPanel = CreatePanel("Run Timer Panel", new Vector2(1f, 0f), new Vector2(-24f, 24f),
             new Vector2(230f, 82f), PlayerAccent);
+        var panel = runTimerPanel;
         CreatePanelAccent(panel, PlayerAccent);
 
         var labelObject = new GameObject("Run Timer Label", typeof(RectTransform), typeof(Text), typeof(Outline));
@@ -303,12 +327,14 @@ public class SeaportHealthHud : MonoBehaviour
 
         Action refresh = () => RefreshHealth(health, fill);
         health.Damaged += refresh;
+        health.Healed += refresh;
         health.Died += refresh;
         unsubscribeActions.Add(() =>
         {
             if (health != null)
             {
                 health.Damaged -= refresh;
+                health.Healed -= refresh;
                 health.Died -= refresh;
             }
         });
@@ -325,12 +351,14 @@ public class SeaportHealthHud : MonoBehaviour
         Action refresh = () => RefreshPlayerHealth(health, playerHealthUnits, playerFullHealthSprite,
             playerEmptyHealthSprite);
         health.Damaged += refresh;
+        health.Healed += refresh;
         health.Died += refresh;
         unsubscribeActions.Add(() =>
         {
             if (health != null)
             {
                 health.Damaged -= refresh;
+                health.Healed -= refresh;
                 health.Died -= refresh;
             }
         });

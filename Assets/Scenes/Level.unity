@@ -368,6 +368,7 @@ MonoBehaviour:
   - {fileID: 8288426215254106694, guid: f4c33faf40918d544ad0103718e05a81, type: 3}
   - {fileID: 4113829005332862926, guid: 334894e7449afff4e956984c725b18ba, type: 3}
   cursorSprite: {fileID: 6937817954938267909, guid: 3a6dceadddf68f6409029f3bd9771d58, type: 3}
+  controlsFrameSprite: {fileID: -8458123559364959910, guid: 108fb6fe638e04845a3410cc4fb94c8e, type: 3}
   pauseMenuFont: {fileID: 12800000, guid: 603b287e2a289d24c80e666e855efe0d, type: 3}
 --- !u!1 &619394800
 GameObject:

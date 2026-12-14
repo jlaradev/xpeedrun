@@ -22,6 +22,7 @@ public class Health : MonoBehaviour
     public int MaxHealth => maxHealth;
     public bool IsAlive { get; private set; } = true;
     public event Action Damaged;
+    public event Action Healed;
     public event Action Died;
 
     private void Awake()
@@ -86,6 +87,18 @@ public class Health : MonoBehaviour
             hitFeedback = StartCoroutine(ShowHitFeedback());
         }
 
+        return true;
+    }
+
+    public bool Heal(int amount)
+    {
+        if (!IsAlive || amount <= 0 || CurrentHealth >= maxHealth)
+        {
+            return false;
+        }
+
+        CurrentHealth = Mathf.Min(maxHealth, CurrentHealth + amount);
+        Healed?.Invoke();
         return true;
     }
 

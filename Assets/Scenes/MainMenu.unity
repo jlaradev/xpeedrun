@@ -244,6 +244,7 @@ MonoBehaviour:
   backgroundSprite: {fileID: -1955448553306655712, guid: aa06ca375580b1542b07eeb91f28fa3a, type: 3}
   logoFrameSprite: {fileID: 5989905459889153336, guid: c99f9bf202055334793e9c05f62b8667, type: 3}
   cursorSprite: {fileID: 6937817954938267909, guid: 3a6dceadddf68f6409029f3bd9771d58, type: 3}
+  controlsFrameSprite: {fileID: -8458123559364959910, guid: 108fb6fe638e04845a3410cc4fb94c8e, type: 3}
   uiFont: {fileID: 12800000, guid: 603b287e2a289d24c80e666e855efe0d, type: 3}
   buttonClickClip: {fileID: 8300000, guid: 47dce5efcf0d4ce40a612be397bf8e5f, type: 3}
 --- !u!4 &2045496357

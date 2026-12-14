@@ -13,9 +13,11 @@ public class PauseMenu : MonoBehaviour
     private Health playerHealth;
     private SeaportHealthHud healthHud;
     private SeaportLevelGenerator levelGenerator;
-    private InputAction resumeAction;
     private Font uiFont;
+    private Sprite controlsFrameSprite;
     private MenuButtonTooltip menuButtonTooltip;
+    private ControlsScreen controlsScreen;
+    private AudioOptionsScreen audioOptionsScreen;
     private GameObject overlay;
     private RectTransform resumeButtonRect;
     private Image resumeButtonImage;
@@ -23,6 +25,10 @@ public class PauseMenu : MonoBehaviour
     private Image retryButtonImage;
     private RectTransform newRunButtonRect;
     private Image newRunButtonImage;
+    private RectTransform controlsButtonRect;
+    private Image controlsButtonImage;
+    private RectTransform audioOptionsButtonRect;
+    private Image audioOptionsButtonImage;
     private RectTransform mainMenuButtonRect;
     private Image mainMenuButtonImage;
     private bool isPaused;
@@ -31,7 +37,7 @@ public class PauseMenu : MonoBehaviour
     private float previousTimeScale;
 
     public void Configure(PlayerInputHandler inputHandler, Font menuFont, Health health,
-        SeaportLevelGenerator generator)
+        SeaportLevelGenerator generator, Sprite controlsFrameSprite)
     {
         playerInputHandler = inputHandler;
         playerHealth = health;
@@ -43,17 +49,35 @@ public class PauseMenu : MonoBehaviour
         }
 
         uiFont = menuFont;
-        resumeAction = new InputAction("Resume", InputActionType.Button);
-        resumeAction.AddBinding("<Keyboard>/enter");
-        resumeAction.AddBinding("<Keyboard>/numpadEnter");
-        resumeAction.Enable();
+        this.controlsFrameSprite = controlsFrameSprite;
         CreateMenu();
     }
 
     private void Update()
     {
         var keyboard = Keyboard.current;
-        if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+        if (audioOptionsScreen != null && audioOptionsScreen.IsOpen)
+        {
+            if (keyboard != null && (keyboard.escapeKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame))
+            {
+                audioOptionsScreen.Close();
+            }
+
+            return;
+        }
+
+        if (controlsScreen != null && controlsScreen.IsOpen)
+        {
+            if (keyboard != null && (keyboard.escapeKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame))
+            {
+                controlsScreen.Close();
+            }
+
+            return;
+        }
+
+        if (keyboard != null &&
+            (keyboard.escapeKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame))
         {
             if (isPaused)
             {
@@ -72,14 +96,6 @@ public class PauseMenu : MonoBehaviour
             return;
         }
 
-        var mainEnterPressed = keyboard != null && keyboard.enterKey.wasPressedThisFrame;
-        if (mainEnterPressed || (resumeAction != null && resumeAction.WasPressedThisFrame()))
-        {
-            SeaportMenuAudio.PlayButtonClick();
-            Resume();
-            return;
-        }
-
         UpdateButtonPointer();
     }
 
@@ -90,8 +106,6 @@ public class PauseMenu : MonoBehaviour
         {
             playerHealth.Died -= DisableForDeath;
         }
-
-        resumeAction?.Dispose();
     }
 
     public void DisableForDeath()
@@ -107,7 +121,6 @@ public class PauseMenu : MonoBehaviour
             overlay.SetActive(false);
         }
 
-        resumeAction?.Disable();
         enabled = false;
     }
 
@@ -125,7 +138,7 @@ public class PauseMenu : MonoBehaviour
         panel.transform.SetParent(overlay.transform, false);
         var panelRect = panel.GetComponent<RectTransform>();
         SetRect(panelRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            Vector2.zero, new Vector2(420f, 440f));
+            Vector2.zero, new Vector2(420f, 620f));
         panel.GetComponent<Image>().color = new Color(0.025f, 0.045f, 0.075f, 0.98f);
         var outline = panel.GetComponent<Outline>();
         outline.effectColor = new Color(accent.r, accent.g, accent.b, 0.8f);
@@ -141,7 +154,7 @@ public class PauseMenu : MonoBehaviour
         var titleObject = new GameObject("Pause Title", typeof(RectTransform), typeof(Text), typeof(Outline));
         titleObject.transform.SetParent(panel.transform, false);
         SetRect(titleObject.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f),
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 144f),
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 236f),
             new Vector2(350f, 44f));
         var title = titleObject.GetComponent<Text>();
         title.font = uiFont;
@@ -154,15 +167,23 @@ public class PauseMenu : MonoBehaviour
         titleObject.GetComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.9f);
 
         resumeButtonRect = CreateButton(panel.transform, "Resume Button", "RESUME",
-            new Vector2(0f, 65f), out resumeButtonImage);
+            new Vector2(0f, 170f), out resumeButtonImage);
         retryButtonRect = CreateButton(panel.transform, "Retry Button", "RETRY RUN",
-            new Vector2(0f, -5f), out retryButtonImage);
+            new Vector2(0f, 100f), out retryButtonImage);
         newRunButtonRect = CreateButton(panel.transform, "New Run Button", "NEW RUN",
-            new Vector2(0f, -75f), out newRunButtonImage);
+            new Vector2(0f, 30f), out newRunButtonImage);
+        controlsButtonRect = CreateButton(panel.transform, "Controls Button", "CONTROLS",
+            new Vector2(0f, -40f), out controlsButtonImage);
+        audioOptionsButtonRect = CreateButton(panel.transform, "Audio Options Button", "AUDIO OPTIONS",
+            new Vector2(0f, -110f), out audioOptionsButtonImage);
         mainMenuButtonRect = CreateButton(panel.transform, "Main Menu Button", "MAIN MENU",
-            new Vector2(0f, -145f), out mainMenuButtonImage);
+            new Vector2(0f, -180f), out mainMenuButtonImage);
 
         overlay.SetActive(false);
+        controlsScreen = gameObject.AddComponent<ControlsScreen>();
+        controlsScreen.Configure(overlay.transform, uiFont, controlsFrameSprite, accent);
+        audioOptionsScreen = gameObject.AddComponent<AudioOptionsScreen>();
+        audioOptionsScreen.Configure(overlay.transform, uiFont, controlsFrameSprite, accent);
     }
 
     private RectTransform CreateButton(Transform parent, string buttonName, string labelText, Vector2 position,
@@ -212,6 +233,8 @@ public class PauseMenu : MonoBehaviour
 
         Time.timeScale = 0f;
         AudioListener.pause = true;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
         overlay.SetActive(true);
     }
 
@@ -222,6 +245,7 @@ public class PauseMenu : MonoBehaviour
             return;
         }
 
+        controlsScreen?.Close();
         overlay.SetActive(false);
         RestoreGameplay();
     }
@@ -241,6 +265,9 @@ public class PauseMenu : MonoBehaviour
             playerInputHandler.enabled = playerInputWasEnabled &&
                                          (playerHealth == null || playerHealth.IsAlive);
         }
+
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = false;
     }
 
     private void ReturnToMainMenu()
@@ -289,15 +316,23 @@ public class PauseMenu : MonoBehaviour
             mousePosition, null);
         var isNewRunHovered = RectTransformUtility.RectangleContainsScreenPoint(newRunButtonRect,
             mousePosition, null);
+        var isControlsHovered = RectTransformUtility.RectangleContainsScreenPoint(controlsButtonRect,
+            mousePosition, null);
+        var isAudioOptionsHovered = RectTransformUtility.RectangleContainsScreenPoint(audioOptionsButtonRect,
+            mousePosition, null);
         var isMainMenuHovered = RectTransformUtility.RectangleContainsScreenPoint(mainMenuButtonRect,
             mousePosition, null);
         resumeButtonImage.color = isResumeHovered ? hoverColor : buttonColor;
         retryButtonImage.color = isRetryHovered ? hoverColor : buttonColor;
         newRunButtonImage.color = isNewRunHovered ? hoverColor : buttonColor;
+        controlsButtonImage.color = isControlsHovered ? hoverColor : buttonColor;
+        audioOptionsButtonImage.color = isAudioOptionsHovered ? hoverColor : buttonColor;
         mainMenuButtonImage.color = isMainMenuHovered ? hoverColor : buttonColor;
         resumeButtonRect.localScale = isResumeHovered ? Vector3.one * 1.05f : Vector3.one;
         retryButtonRect.localScale = isRetryHovered ? Vector3.one * 1.05f : Vector3.one;
         newRunButtonRect.localScale = isNewRunHovered ? Vector3.one * 1.05f : Vector3.one;
+        controlsButtonRect.localScale = isControlsHovered ? Vector3.one * 1.05f : Vector3.one;
+        audioOptionsButtonRect.localScale = isAudioOptionsHovered ? Vector3.one * 1.05f : Vector3.one;
         mainMenuButtonRect.localScale = isMainMenuHovered ? Vector3.one * 1.05f : Vector3.one;
         var tooltip = isResumeHovered
             ? "Continue your current run."
@@ -305,9 +340,13 @@ public class PauseMenu : MonoBehaviour
                 ? "Restart this map using the same seed."
                 : isNewRunHovered
                     ? "Start a new run on a different randomly generated map."
-                    : isMainMenuHovered
-                        ? "Leave this run and return to the main menu."
-                        : null;
+                    : isControlsHovered
+                        ? "View the keyboard and mouse controls."
+                        : isAudioOptionsHovered
+                            ? "Adjust master, music and sound effect volumes."
+                            : isMainMenuHovered
+                                ? "Leave this run and return to the main menu."
+                                : null;
         if (tooltip == null)
         {
             menuButtonTooltip.Hide();
@@ -319,7 +358,8 @@ public class PauseMenu : MonoBehaviour
 
         if (mouse.leftButton.wasPressedThisFrame)
         {
-            if (isResumeHovered || isRetryHovered || isNewRunHovered || isMainMenuHovered)
+            if (isResumeHovered || isRetryHovered || isNewRunHovered || isControlsHovered ||
+                isAudioOptionsHovered || isMainMenuHovered)
             {
                 SeaportMenuAudio.PlayButtonClick();
             }
@@ -335,6 +375,14 @@ public class PauseMenu : MonoBehaviour
             else if (isNewRunHovered)
             {
                 StartNewRun();
+            }
+            else if (isControlsHovered)
+            {
+                controlsScreen.Open();
+            }
+            else if (isAudioOptionsHovered)
+            {
+                audioOptionsScreen.Open();
             }
             else if (isMainMenuHovered)
             {

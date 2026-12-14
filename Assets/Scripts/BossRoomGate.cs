@@ -37,6 +37,8 @@ public class BossRoomGate : MonoBehaviour
         audioPlayer?.StartMainRoomMusic();
         bossHealth = boss != null ? boss.GetComponent<Health>() : null;
         guardHealth = bossGuard != null ? bossGuard.GetComponent<Health>() : null;
+        boss?.GetComponent<MedkitDrop>()?.ConfigureBossDrop(guardHealth);
+        bossGuard?.GetComponent<MedkitDrop>()?.ConfigureBossDrop(bossHealth);
         bossAnimator = boss != null ? boss.GetComponent<EnemySpriteAnimator>() : null;
         guardAnimator = bossGuard != null ? bossGuard.GetComponent<EnemySpriteAnimator>() : null;
         if (bossHealth != null)

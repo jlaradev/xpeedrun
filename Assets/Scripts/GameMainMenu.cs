@@ -16,6 +16,7 @@ public class GameMainMenu : MonoBehaviour
     [SerializeField] private Sprite backgroundSprite;
     [SerializeField] private Sprite logoFrameSprite;
     [SerializeField] private Sprite cursorSprite;
+    [SerializeField] private Sprite controlsFrameSprite;
     [SerializeField] private Font uiFont;
     [SerializeField] private AudioClip buttonClickClip;
 
@@ -23,6 +24,10 @@ public class GameMainMenu : MonoBehaviour
     private Image practiceButtonImage;
     private RectTransform rankingButtonRect;
     private Image rankingButtonImage;
+    private RectTransform controlsButtonRect;
+    private Image controlsButtonImage;
+    private RectTransform audioOptionsButtonRect;
+    private Image audioOptionsButtonImage;
     private RectTransform loginButtonRect;
     private Image loginButtonImage;
     private Text loginButtonLabel;
@@ -30,6 +35,8 @@ public class GameMainMenu : MonoBehaviour
     private Transform menuCanvasTransform;
     private DailyRankingMenu dailyRankingMenu;
     private MenuButtonTooltip menuButtonTooltip;
+    private ControlsScreen controlsScreen;
+    private AudioOptionsScreen audioOptionsScreen;
     private int loginStatus;
 #if UNITY_WEBGL && !UNITY_EDITOR
     private int displayedLoginStatus = int.MinValue;
@@ -54,11 +61,12 @@ public class GameMainMenu : MonoBehaviour
 #endif
 
     public void Configure(Sprite background, Sprite logoFrame, Font menuFont, AudioClip clickClip,
-        Sprite menuCursor)
+        Sprite menuCursor, Sprite controlsFrame)
     {
         backgroundSprite = background;
         logoFrameSprite = logoFrame;
         cursorSprite = menuCursor;
+        controlsFrameSprite = controlsFrame;
         uiFont = menuFont;
         buttonClickClip = clickClip;
     }
@@ -76,7 +84,25 @@ public class GameMainMenu : MonoBehaviour
 
     private void Start()
     {
+        var menuCamera = Camera.main;
+        if (menuCamera != null)
+        {
+            menuCamera.eventMask = 0;
+        }
+
         SeaportMenuAudio.Configure(buttonClickClip);
+        var musicSource = GetComponent<AudioSource>();
+        if (musicSource != null)
+        {
+            var volumeController = musicSource.GetComponent<SeaportAudioSourceVolume>();
+            if (volumeController == null)
+            {
+                volumeController = musicSource.gameObject.AddComponent<SeaportAudioSourceVolume>();
+            }
+
+            volumeController.Configure(SeaportAudioCategory.Music);
+        }
+
         ApplyCursor();
         CreateMenu();
         dailyRankingMenu = gameObject.AddComponent<DailyRankingMenu>();
@@ -87,17 +113,31 @@ public class GameMainMenu : MonoBehaviour
 
     private void Update()
     {
-        if (dailyRankingMenu != null && dailyRankingMenu.IsOpen)
+        if (audioOptionsScreen != null && audioOptionsScreen.IsOpen)
         {
             menuButtonTooltip?.Hide();
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                audioOptionsScreen.Close();
+            }
+
             return;
         }
 
-        var keyboard = Keyboard.current;
-        if (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame))
+        if (controlsScreen != null && controlsScreen.IsOpen)
         {
-            SeaportMenuAudio.PlayButtonClick();
-            StartPracticeMode();
+            menuButtonTooltip?.Hide();
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                controlsScreen.Close();
+            }
+
+            return;
+        }
+
+        if (dailyRankingMenu != null && dailyRankingMenu.IsOpen)
+        {
+            menuButtonTooltip?.Hide();
             return;
         }
 
@@ -176,11 +216,16 @@ public class GameMainMenu : MonoBehaviour
         CreateMenuButton(contentRoot, "Daily Ranking Button", "DAILY RANKING",
             new Vector2(0f, -155f), out rankingButtonRect, out rankingButtonImage, out _);
         rankingButtonRect.gameObject.SetActive(false);
+        CreateMenuButton(contentRoot, "Controls Button", "CONTROLS",
+            new Vector2(0f, -255f), out controlsButtonRect, out controlsButtonImage, out _);
+        CreateMenuButton(contentRoot, "Audio Options Button", "AUDIO OPTIONS",
+            new Vector2(0f, -355f), out audioOptionsButtonRect, out audioOptionsButtonImage, out _);
         CreateAuthButton(canvasObject.transform);
+        controlsScreen = gameObject.AddComponent<ControlsScreen>();
+        controlsScreen.Configure(menuCanvasTransform, uiFont, controlsFrameSprite, accent);
+        audioOptionsScreen = gameObject.AddComponent<AudioOptionsScreen>();
+        audioOptionsScreen.Configure(menuCanvasTransform, uiFont, controlsFrameSprite, accent);
 
-        CreateText("Start Hint", contentRoot, "CLICK OR PRESS ENTER", 17,
-            new Color(0.65f, 0.78f, 0.86f, 0.9f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -258f), new Vector2(500f, 34f));
     }
 
     private Text CreateMenuButton(Transform parent, string objectName, string label, Vector2 position,
@@ -319,11 +364,21 @@ public class GameMainMenu : MonoBehaviour
             yield break;
         }
 
-        loggedInUserLabel.text = error != null
-            ? "PLAYER PROFILE UNAVAILABLE"
-            : profile != null && !string.IsNullOrWhiteSpace(profile.username)
-                ? profile.username
-                : "CHOOSE PLAYER NAME";
+        if (error != null)
+        {
+            loggedInUserLabel.text = "PLAYER PROFILE UNAVAILABLE";
+            loggedInUserLabel.gameObject.SetActive(true);
+        }
+        else if (profile != null && !string.IsNullOrWhiteSpace(profile.username))
+        {
+            loggedInUserLabel.text = profile.username;
+            loggedInUserLabel.gameObject.SetActive(true);
+        }
+        else
+        {
+            loggedInUserLabel.text = string.Empty;
+            loggedInUserLabel.gameObject.SetActive(false);
+        }
     }
 
     private void SetPlayerDisplayName(string playerName)
@@ -368,7 +423,8 @@ public class GameMainMenu : MonoBehaviour
     private void UpdatePracticeButtonPointer()
     {
         var mouse = Mouse.current;
-        if (mouse == null || practiceButtonRect == null || rankingButtonRect == null || loginButtonRect == null)
+        if (mouse == null || practiceButtonRect == null || rankingButtonRect == null || controlsButtonRect == null ||
+            audioOptionsButtonRect == null || loginButtonRect == null)
         {
             menuButtonTooltip?.Hide();
             return;
@@ -379,21 +435,33 @@ public class GameMainMenu : MonoBehaviour
             mousePosition, null);
         var rankingHovered = rankingButtonRect.gameObject.activeSelf &&
                              RectTransformUtility.RectangleContainsScreenPoint(rankingButtonRect, mousePosition, null);
+        var controlsHovered = RectTransformUtility.RectangleContainsScreenPoint(controlsButtonRect,
+            mousePosition, null);
+        var audioOptionsHovered = RectTransformUtility.RectangleContainsScreenPoint(audioOptionsButtonRect,
+            mousePosition, null);
         var loginHovered = RectTransformUtility.RectangleContainsScreenPoint(loginButtonRect,
             mousePosition, null);
         practiceButtonImage.color = practiceHovered ? buttonHoverColor : buttonColor;
         rankingButtonImage.color = rankingHovered ? buttonHoverColor : buttonColor;
+        controlsButtonImage.color = controlsHovered ? buttonHoverColor : buttonColor;
+        audioOptionsButtonImage.color = audioOptionsHovered ? buttonHoverColor : buttonColor;
         loginButtonImage.color = loginHovered ? buttonHoverColor : buttonColor;
         practiceButtonRect.localScale = practiceHovered ? Vector3.one * 1.05f : Vector3.one;
         rankingButtonRect.localScale = rankingHovered ? Vector3.one * 1.05f : Vector3.one;
+        controlsButtonRect.localScale = controlsHovered ? Vector3.one * 1.05f : Vector3.one;
+        audioOptionsButtonRect.localScale = audioOptionsHovered ? Vector3.one * 1.05f : Vector3.one;
         loginButtonRect.localScale = loginHovered ? Vector3.one * 1.05f : Vector3.one;
         var tooltip = practiceHovered
             ? "Play randomly generated maps. Practice runs are not saved to the leaderboard."
             : rankingHovered
                 ? "Play today's daily map and compete for the fastest completion time."
-                : loginHovered
-                    ? GetAccountTooltip()
-                    : null;
+                : controlsHovered
+                    ? "View the keyboard and mouse controls."
+                    : audioOptionsHovered
+                        ? "Adjust master, music and sound effect volumes."
+                        : loginHovered
+                            ? GetAccountTooltip()
+                            : null;
         if (tooltip == null)
         {
             menuButtonTooltip.Hide();
@@ -417,6 +485,16 @@ public class GameMainMenu : MonoBehaviour
         {
             SeaportMenuAudio.PlayButtonClick();
             dailyRankingMenu?.Open();
+        }
+        else if (controlsHovered)
+        {
+            SeaportMenuAudio.PlayButtonClick();
+            controlsScreen.Open();
+        }
+        else if (audioOptionsHovered)
+        {
+            SeaportMenuAudio.PlayButtonClick();
+            audioOptionsScreen.Open();
         }
         else if (loginHovered)
         {
@@ -462,20 +540,22 @@ public class GameMainMenu : MonoBehaviour
 
     private void EnsureUIEventSystem()
     {
-        if (EventSystem.current != null)
+        if (EventSystem.current == null)
         {
-            return;
+            var eventSystemObject = new GameObject("Main Menu Event System", typeof(EventSystem),
+                typeof(InputSystemUIInputModule));
+            eventSystemObject.transform.SetParent(transform, false);
         }
 
-        var eventSystemObject = new GameObject("Main Menu Event System", typeof(EventSystem),
-            typeof(InputSystemUIInputModule));
-        eventSystemObject.transform.SetParent(transform, false);
+        EventSystem.current.sendNavigationEvents = false;
     }
 
     private void ApplyCursor()
     {
+        Cursor.lockState = CursorLockMode.None;
         if (cursorSprite == null)
         {
+            Cursor.visible = true;
             return;
         }
 

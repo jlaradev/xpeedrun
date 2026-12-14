@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
@@ -50,6 +51,7 @@ public class SeaportLevelGenerator : MonoBehaviour
     [SerializeField] private Sprite playerEmptyHealthSprite;
     [SerializeField] private Sprite[] runTimerDigitSprites;
     [SerializeField] private Sprite cursorSprite;
+    [SerializeField] private Sprite controlsFrameSprite;
     [SerializeField] private Font pauseMenuFont;
 
     private readonly Dictionary<Vector3Int, TileBase> generatedTiles = new Dictionary<Vector3Int, TileBase>();
@@ -122,7 +124,8 @@ public class SeaportLevelGenerator : MonoBehaviour
         GameObject patrolPrefab, GameObject fastPatrolPrefab, GameObject shooterPrefab, GameObject flyerPrefab,
         GameObject bossObject, AudioClip gateCloseClip, AudioClip mainMusicClip, AudioClip encounterMusicClip,
         Sprite barSprite, Sprite playerFullSprite, Sprite playerEmptySprite, Font menuFont,
-        AudioClip menuButtonClickClip, AudioClip winMusicClip, Sprite[] timerDigits, Sprite uiCursor)
+        AudioClip menuButtonClickClip, AudioClip winMusicClip, Sprite[] timerDigits, Sprite uiCursor,
+        Sprite controlsFrame)
     {
         var changed = grid != terrainGrid || terrain != terrainMap || playerPrefab != playerObject ||
                       patrolEnemyPrefab != patrolPrefab || fastPatrolEnemyPrefab != fastPatrolPrefab ||
@@ -133,7 +136,7 @@ public class SeaportLevelGenerator : MonoBehaviour
                       healthBarSprite != barSprite || playerFullHealthSprite != playerFullSprite ||
                       playerEmptyHealthSprite != playerEmptySprite ||
                       !AreSpritesEqual(runTimerDigitSprites, timerDigits) || cursorSprite != uiCursor ||
-                      pauseMenuFont != menuFont;
+                      controlsFrameSprite != controlsFrame || pauseMenuFont != menuFont;
         grid = terrainGrid;
         terrain = terrainMap;
         if (tiles != null && tiles.Length >= 13)
@@ -168,6 +171,7 @@ public class SeaportLevelGenerator : MonoBehaviour
         playerEmptyHealthSprite = playerEmptySprite;
         runTimerDigitSprites = timerDigits;
         cursorSprite = uiCursor;
+        controlsFrameSprite = controlsFrame;
         pauseMenuFont = menuFont;
         return changed;
     }
@@ -195,12 +199,12 @@ public class SeaportLevelGenerator : MonoBehaviour
         return true;
     }
 
-    private void Start()
+    private IEnumerator Start()
     {
         if (grid == null || terrain == null || !HasRequiredTiles())
         {
             enabled = false;
-            return;
+            yield break;
         }
 
         if (DailyRankingSession.IsRankedRun &&
@@ -208,7 +212,7 @@ public class SeaportLevelGenerator : MonoBehaviour
         {
             Debug.LogError("The daily challenge uses a different map generator version.");
             enabled = false;
-            return;
+            yield break;
         }
 
         CurrentSeed = DailyRankingSession.IsRankedRun
@@ -220,6 +224,8 @@ public class SeaportLevelGenerator : MonoBehaviour
         GenerateMainRoom(random);
         GenerateBossRoom(random);
         ApplyGeneratedTiles();
+        SynchronizeTerrainPhysics();
+        yield return new WaitForFixedUpdate();
         SpawnPlayer();
         SpawnEnemies(random);
         SpawnBoss();
@@ -228,6 +234,16 @@ public class SeaportLevelGenerator : MonoBehaviour
         CreateHealthHud();
         CreateGate();
         DailyRankingSession.StartAttempt();
+    }
+
+    private void SynchronizeTerrainPhysics()
+    {
+        var tilemapCollider = terrain.GetComponent<TilemapCollider2D>();
+        tilemapCollider?.ProcessTilemapChanges();
+
+        var compositeCollider = grid.GetComponent<CompositeCollider2D>();
+        compositeCollider?.GenerateGeometry();
+        Physics2D.SyncTransforms();
     }
 
     private bool HasRequiredTiles()
@@ -1158,11 +1174,12 @@ public class SeaportLevelGenerator : MonoBehaviour
         var playerHealth = player.GetComponent<Health>();
         var pauseMenu = hudObject.GetComponent<PauseMenu>();
         SeaportMenuAudio.Configure(buttonClickClip);
-        pauseMenu.Configure(player.GetComponent<PlayerInputHandler>(), pauseMenuFont, playerHealth, this);
+        pauseMenu.Configure(player.GetComponent<PlayerInputHandler>(), pauseMenuFont, playerHealth, this,
+            controlsFrameSprite);
         hudObject.AddComponent<DeathMenu>().Configure(player.GetComponent<PlayerAnimation>(), this,
             pauseMenu, pauseMenuFont);
         hudObject.AddComponent<VictoryMenu>().Configure(playerHealth,
-            player.GetComponent<PlayerInputHandler>(), pauseMenu, pauseMenuFont);
+            player.GetComponent<PlayerInputHandler>(), pauseMenu, healthHud, pauseMenuFont);
     }
 
     private void ConfigureBackground()

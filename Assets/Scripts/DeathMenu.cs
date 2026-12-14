@@ -161,6 +161,8 @@ public class DeathMenu : MonoBehaviour
         isShowing = true;
         Time.timeScale = 0f;
         AudioListener.pause = true;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
         overlay.SetActive(true);
     }
 

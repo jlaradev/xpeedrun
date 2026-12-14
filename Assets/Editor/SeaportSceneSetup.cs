@@ -15,6 +15,7 @@ public static class SeaportSceneSetup
     private const string DayBackgroundPath = "Assets/Art/Enviroment/Tileset/Seaport/3 Background/Day/Background.png";
     private const string LogoFramePath = "Assets/Art/UI/5 Logo/Logo2.png";
     private const string CursorPath = "Assets/Art/UI/8 Cursors/2.png";
+    private const string ControlsFramePath = "Assets/Art/UI/1 Frames/Frame_02.png";
     private const string FontPath = "Assets/Art/UI/10 Font/CyberpunkCraftpixPixel.otf";
 
     private static bool isConfiguring;
@@ -79,6 +80,7 @@ public static class SeaportSceneSetup
         var camera = cameraObject.GetComponent<Camera>();
         camera.orthographic = true;
         camera.orthographicSize = 5f;
+        camera.eventMask = 0;
         camera.clearFlags = CameraClearFlags.SolidColor;
         camera.backgroundColor = new Color(0.015f, 0.035f, 0.065f, 1f);
         camera.tag = "MainCamera";
@@ -93,7 +95,7 @@ public static class SeaportSceneSetup
         menu.Configure(LoadSprite(DayBackgroundPath), LoadSprite(LogoFramePath),
             AssetDatabase.LoadAssetAtPath<Font>(FontPath),
             AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Click_digital_2.wav"),
-            LoadSprite(CursorPath));
+            LoadSprite(CursorPath), LoadSprite(ControlsFramePath));
         EditorUtility.SetDirty(menu);
         EditorSceneManager.MarkSceneDirty(menuScene);
 

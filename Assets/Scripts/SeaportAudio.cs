@@ -27,6 +27,9 @@ public partial class SeaportAudio : MonoBehaviour
     private AudioSource bossDogAttackAudioSource;
     private static AudioSource sharedProjectileAudioSource;
     private AudioSource flyerAudioSource;
+    private SeaportAudioSourceVolume audioSourceVolume;
+    private SeaportAudioSourceVolume musicAudioSourceVolume;
+    private static SeaportAudioSourceVolume sharedProjectileAudioSourceVolume;
     private Coroutine musicFadeRoutine;
     private Coroutine victoryMusicStopRoutine;
     private bool bossMusicStarted;
@@ -47,6 +50,7 @@ public partial class SeaportAudio : MonoBehaviour
         audioSource.playOnAwake = false;
         audioSource.loop = false;
         audioSource.spatialBlend = 0f;
+        audioSourceVolume = ConfigureAudioSource(audioSource, SeaportAudioCategory.Sfx);
     }
 
     public void PlayPlayerShot()
@@ -81,9 +85,10 @@ public partial class SeaportAudio : MonoBehaviour
             playerDamageAudioSource.playOnAwake = false;
             playerDamageAudioSource.loop = false;
             playerDamageAudioSource.spatialBlend = 0f;
-            playerDamageAudioSource.volume = audioSource.volume;
+            playerDamageAudioSource.volume = audioSourceVolume.BaseVolume;
             playerDamageAudioSource.priority = audioSource.priority;
             playerDamageAudioSource.outputAudioMixerGroup = audioSource.outputAudioMixerGroup;
+            ConfigureAudioSource(playerDamageAudioSource, SeaportAudioCategory.Sfx);
         }
 
         playerDamageAudioSource.Stop();
@@ -116,9 +121,10 @@ public partial class SeaportAudio : MonoBehaviour
             bossDogAttackAudioSource.playOnAwake = false;
             bossDogAttackAudioSource.loop = false;
             bossDogAttackAudioSource.spatialBlend = 0f;
-            bossDogAttackAudioSource.volume = audioSource.volume;
+            bossDogAttackAudioSource.volume = audioSourceVolume.BaseVolume;
             bossDogAttackAudioSource.priority = audioSource.priority;
             bossDogAttackAudioSource.outputAudioMixerGroup = audioSource.outputAudioMixerGroup;
+            ConfigureAudioSource(bossDogAttackAudioSource, SeaportAudioCategory.Sfx);
         }
 
         bossDogAttackAudioSource.Stop();
@@ -140,9 +146,10 @@ public partial class SeaportAudio : MonoBehaviour
             flyerAudioSource.playOnAwake = false;
             flyerAudioSource.loop = false;
             flyerAudioSource.spatialBlend = 0f;
-            flyerAudioSource.volume = audioSource.volume;
+            flyerAudioSource.volume = audioSourceVolume.BaseVolume;
             flyerAudioSource.priority = audioSource.priority;
             flyerAudioSource.outputAudioMixerGroup = audioSource.outputAudioMixerGroup;
+            ConfigureAudioSource(flyerAudioSource, SeaportAudioCategory.Sfx);
         }
 
         flyerAudioSource.Stop();
@@ -209,7 +216,7 @@ public partial class SeaportAudio : MonoBehaviour
         musicAudioSource.clip = mainRoomMusicClip;
         musicAudioSource.loop = true;
         musicAudioSource.ignoreListenerPause = false;
-        musicAudioSource.volume = MainRoomMusicVolume;
+        musicAudioSourceVolume.BaseVolume = MainRoomMusicVolume;
         musicAudioSource.Play();
     }
 
@@ -252,7 +259,7 @@ public partial class SeaportAudio : MonoBehaviour
         musicAudioSource.clip = bossRoomMusicClip;
         musicAudioSource.loop = true;
         musicAudioSource.ignoreListenerPause = false;
-        musicAudioSource.volume = MainRoomMusicVolume;
+        musicAudioSourceVolume.BaseVolume = MainRoomMusicVolume;
         musicAudioSource.Play();
     }
 
@@ -271,7 +278,7 @@ public partial class SeaportAudio : MonoBehaviour
         musicAudioSource.clip = victoryMusicClip;
         musicAudioSource.loop = false;
         musicAudioSource.ignoreListenerPause = true;
-        musicAudioSource.volume = MainRoomMusicVolume;
+        musicAudioSourceVolume.BaseVolume = MainRoomMusicVolume;
         musicAudioSource.Play();
         victoryMusicStopRoutine = StartCoroutine(StopVictoryMusicAfterDuration(victoryMusicClip));
     }
@@ -301,21 +308,22 @@ public partial class SeaportAudio : MonoBehaviour
         musicAudioSource.loop = true;
         musicAudioSource.spatialBlend = 0f;
         musicAudioSource.priority = 0;
+        musicAudioSourceVolume = ConfigureAudioSource(musicAudioSource, SeaportAudioCategory.Music);
     }
 
     private IEnumerator FadeMusicVolume(float targetVolume)
     {
-        var startingVolume = musicAudioSource.volume;
+        var startingVolume = musicAudioSourceVolume.BaseVolume;
         var elapsed = 0f;
         while (elapsed < MusicFadeDuration)
         {
             elapsed += Time.unscaledDeltaTime;
-            musicAudioSource.volume = Mathf.Lerp(startingVolume, targetVolume,
+            musicAudioSourceVolume.BaseVolume = Mathf.Lerp(startingVolume, targetVolume,
                 Mathf.Clamp01(elapsed / MusicFadeDuration));
             yield return null;
         }
 
-        musicAudioSource.volume = targetVolume;
+        musicAudioSourceVolume.BaseVolume = targetVolume;
         musicFadeRoutine = null;
     }
 
@@ -338,20 +346,20 @@ public partial class SeaportAudio : MonoBehaviour
         if (musicAudioSource != null && musicAudioSource.clip == clip)
         {
             var fadeDuration = Mathf.Min(VictoryMusicDuration, clip.length) - fadeStart;
-            var startingVolume = musicAudioSource.volume;
+            var startingVolume = musicAudioSourceVolume.BaseVolume;
             var elapsed = 0f;
 
             while (elapsed < fadeDuration && musicAudioSource != null && musicAudioSource.clip == clip)
             {
                 elapsed += Time.unscaledDeltaTime;
-                musicAudioSource.volume = Mathf.Lerp(startingVolume, 0f,
+                musicAudioSourceVolume.BaseVolume = Mathf.Lerp(startingVolume, 0f,
                     Mathf.Clamp01(elapsed / fadeDuration));
                 yield return null;
             }
 
             if (musicAudioSource != null && musicAudioSource.clip == clip)
             {
-                musicAudioSource.volume = 0f;
+                musicAudioSourceVolume.BaseVolume = 0f;
                 musicAudioSource.Stop();
             }
         }
@@ -385,14 +393,29 @@ public partial class SeaportAudio : MonoBehaviour
             sharedProjectileAudioSource.playOnAwake = false;
             sharedProjectileAudioSource.loop = false;
             sharedProjectileAudioSource.spatialBlend = 0f;
+            sharedProjectileAudioSourceVolume = ConfigureAudioSource(sharedProjectileAudioSource,
+                SeaportAudioCategory.Sfx);
         }
 
         sharedProjectileAudioSource.Stop();
-        sharedProjectileAudioSource.volume = audioSource.volume;
+        sharedProjectileAudioSourceVolume.BaseVolume = audioSourceVolume.BaseVolume;
         sharedProjectileAudioSource.priority = audioSource.priority;
         sharedProjectileAudioSource.outputAudioMixerGroup = audioSource.outputAudioMixerGroup;
         sharedProjectileAudioSource.clip = projectileShotClip;
         sharedProjectileAudioSource.pitch = pitch;
         sharedProjectileAudioSource.Play();
+    }
+
+    private static SeaportAudioSourceVolume ConfigureAudioSource(AudioSource source,
+        SeaportAudioCategory category)
+    {
+        var volumeController = source.GetComponent<SeaportAudioSourceVolume>();
+        if (volumeController == null)
+        {
+            volumeController = source.gameObject.AddComponent<SeaportAudioSourceVolume>();
+        }
+
+        volumeController.Configure(category);
+        return volumeController;
     }
 }

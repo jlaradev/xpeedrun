@@ -16,6 +16,7 @@ GameObject:
   - component: {fileID: 8841689057413186109}
   - component: {fileID: 4909027905725176332}
   - component: {fileID: 7736157502591772460}
+  - component: {fileID: 1835069368393309050}
   m_Layer: 0
   m_Name: SeaportBoss
   m_TagString: Untagged
@@ -335,13 +336,34 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SeaportAudio
   playerShotClip: {fileID: 0}
   playerDeathClip: {fileID: 0}
+  playerDamageClip: {fileID: 0}
   dogAttackClip: {fileID: 0}
   flyerAttackClip: {fileID: 0}
   enemyDeathClip: {fileID: 8300000, guid: d0830baa6077037499aeceb4dbae1f22, type: 3}
   bossMeleeClip: {fileID: 8300000, guid: 515301bc6ff1da24d99ac0a8da61b7f8, type: 3}
   doorCloseClip: {fileID: 0}
   projectileShotClip: {fileID: 8300000, guid: 3ebe98d633e53cf44a388773886903aa, type: 3}
+  mainRoomMusicClip: {fileID: 0}
+  bossRoomMusicClip: {fileID: 0}
+  victoryMusicClip: {fileID: 0}
+  enemyDeathPitch: 1
   flyerAttackTailDuration: 0.65
+--- !u!114 &1835069368393309050
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4432756802161943981}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1a6a9319577464aa48d72a63c6a9c01, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MedkitDrop
+  dropChance: 0
+  medkitSprite: {fileID: -2921068211311304605, guid: 4081b38d8883f4e449f4f39a5aa85794, type: 3}
+  bossMedkitSprite: {fileID: -2165511494652259143, guid: aab197f0388844e46bc4a5ad5a29fc18, type: 3}
+  pickupSound: {fileID: 8300000, guid: f28e32ca5bce2584cbadc0d1f0d20eb2, type: 3}
 --- !u!1 &8069923087886523790
 GameObject:
   m_ObjectHideFlags: 0

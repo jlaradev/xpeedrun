@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 3897388231300393979}
   - component: {fileID: 6564539395878816863}
   - component: {fileID: 7684112228128454124}
+  - component: {fileID: 9210222203074658463}
   m_Layer: 0
   m_Name: PatrolEnemy
   m_TagString: Untagged
@@ -241,12 +242,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SeaportAudio
   playerShotClip: {fileID: 0}
   playerDeathClip: {fileID: 0}
+  playerDamageClip: {fileID: 0}
   dogAttackClip: {fileID: 8300000, guid: 0dc2da04d08a86240b2a67d7030a59ba, type: 3}
   flyerAttackClip: {fileID: 0}
   enemyDeathClip: {fileID: 8300000, guid: c52dcec03e204304b9bbbfb4cc50ab28, type: 3}
   bossMeleeClip: {fileID: 0}
   doorCloseClip: {fileID: 0}
   projectileShotClip: {fileID: 8300000, guid: 3ebe98d633e53cf44a388773886903aa, type: 3}
+  mainRoomMusicClip: {fileID: 0}
+  bossRoomMusicClip: {fileID: 0}
+  victoryMusicClip: {fileID: 0}
+  enemyDeathPitch: 1
   flyerAttackTailDuration: 0.65
 --- !u!114 &3897388231300393979
 MonoBehaviour:
@@ -333,6 +339,22 @@ MonoBehaviour:
   rageVolleyInterval: 1.5
   rageMovementSpeedMultiplier: 1.5
   rageTint: {r: 1, g: 0.65, b: 0.4, a: 1}
+--- !u!114 &9210222203074658463
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7529146636024348526}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1a6a9319577464aa48d72a63c6a9c01, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MedkitDrop
+  dropChance: 0.15
+  medkitSprite: {fileID: -2921068211311304605, guid: 4081b38d8883f4e449f4f39a5aa85794, type: 3}
+  bossMedkitSprite: {fileID: 0}
+  pickupSound: {fileID: 8300000, guid: f28e32ca5bce2584cbadc0d1f0d20eb2, type: 3}
 --- !u!1 &8660113252178410490
 GameObject:
   m_ObjectHideFlags: 0

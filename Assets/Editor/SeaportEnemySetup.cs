@@ -19,6 +19,9 @@ public static class SeaportEnemySetup
     private const string BossProjectilePrefabPath = "Assets/Prefabs/BossProjectile.prefab";
     private const string PlayerPrefabPath = "Assets/Prefabs/Player.prefab";
     private const string AudioFolderPath = "Assets/Audio/";
+    private const float NormalEnemyMedkitDropChance = 0.15f;
+    private const string MedkitIconPath = "Assets/Art/UI/9 Other/3 Skill icons/Skillicon7_11.png";
+    private const string BossMedkitIconPath = "Assets/Art/UI/9 Other/3 Skill icons/Skillicon7_16.png";
     private const string TilesFolder = "Assets/Art/Enviroment/Tileset/Seaport/Tiles";
     private const float PixelsPerUnit = 36f;
     private const float ShotInterval = 2.5f;
@@ -138,11 +141,34 @@ public static class SeaportEnemySetup
             return;
         }
 
+        var medkitIcon = LoadSprite(MedkitIconPath);
+        var bossMedkitIcon = LoadSprite(BossMedkitIconPath);
+        var medkitPickupSound = LoadAudioClip("Door_with_password.wav");
+        if (medkitIcon == null || bossMedkitIcon == null || medkitPickupSound == null)
+        {
+            Debug.LogError("The medkit icon or pickup sound could not be loaded.");
+            return;
+        }
+
+        var medkitDropsChanged = ConfigureMedkitDrop(contactPrefab, medkitIcon, medkitPickupSound,
+            NormalEnemyMedkitDropChance);
+        medkitDropsChanged |= ConfigureMedkitDrop(fastPatrolPrefab, medkitIcon, medkitPickupSound,
+            NormalEnemyMedkitDropChance, bossMedkitIcon);
+        medkitDropsChanged |= ConfigureMedkitDrop(shooterPrefab, medkitIcon, medkitPickupSound,
+            NormalEnemyMedkitDropChance);
+        medkitDropsChanged |= ConfigureMedkitDrop(flyerPrefab, medkitIcon, medkitPickupSound,
+            NormalEnemyMedkitDropChance);
+        medkitDropsChanged |= ConfigureMedkitDrop(bossPrefab, medkitIcon, medkitPickupSound, 0f,
+            bossMedkitIcon);
         ConfigureShooter(projectilePrefab);
         var sceneChanged = UpdateArena(contactPrefab, fastPatrolPrefab, shooterPrefab, flyerPrefab, bossPrefab);
-        if (sceneChanged)
+        if (sceneChanged || medkitDropsChanged)
         {
             AssetDatabase.SaveAssets();
+        }
+
+        if (sceneChanged)
+        {
             Debug.Log("Seaport procedural rooms and enemy prefabs are configured in Level.");
         }
     }
@@ -781,6 +807,44 @@ public static class SeaportEnemySetup
         serializedHealth.ApplyModifiedPropertiesWithoutUndo();
     }
 
+    private static bool ConfigureMedkitDrop(GameObject prefab, Sprite icon, AudioClip pickupSound, float chance,
+        Sprite bossIcon = null)
+    {
+        var prefabPath = AssetDatabase.GetAssetPath(prefab);
+        if (string.IsNullOrEmpty(prefabPath))
+        {
+            return false;
+        }
+
+        var contents = PrefabUtility.LoadPrefabContents(prefabPath);
+        try
+        {
+            var drop = contents.GetComponent<MedkitDrop>();
+            var changed = drop == null;
+            if (drop == null)
+            {
+                drop = contents.AddComponent<MedkitDrop>();
+            }
+
+            var serializedDrop = new SerializedObject(drop);
+            changed |= SetObjectReference(serializedDrop, "medkitSprite", icon);
+            changed |= SetObjectReference(serializedDrop, "bossMedkitSprite", bossIcon);
+            changed |= SetObjectReference(serializedDrop, "pickupSound", pickupSound);
+            changed |= SetFloat(serializedDrop, "dropChance", chance);
+            if (changed)
+            {
+                serializedDrop.ApplyModifiedPropertiesWithoutUndo();
+                PrefabUtility.SaveAsPrefabAsset(contents, prefabPath);
+            }
+
+            return changed;
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(contents);
+        }
+    }
+
     private static void ConfigureEnemyAudio(SeaportAudio audioPlayer, EnemyKind kind)
     {
         var dogAttackClip = kind == EnemyKind.Patrol ? LoadAudioClip("Bark5.wav") : null;
@@ -1046,7 +1110,8 @@ public static class SeaportEnemySetup
                 LoadSprite("Assets/Art/UI/2 Bars/HealthBar5.png"),
                 AssetDatabase.LoadAssetAtPath<Font>("Assets/Art/UI/10 Font/CyberpunkCraftpixPixel.otf"),
                 LoadAudioClip("Click_digital_2.wav"), LoadAudioClip("Melody_of_attraction_loopable.wav"),
-                LoadRunTimerDigits(), LoadSprite("Assets/Art/UI/8 Cursors/2.png"));
+                LoadRunTimerDigits(), LoadSprite("Assets/Art/UI/8 Cursors/2.png"),
+                LoadSprite("Assets/Art/UI/1 Frames/Frame_02.png"));
             if (changed)
             {
                 EditorUtility.SetDirty(generator);

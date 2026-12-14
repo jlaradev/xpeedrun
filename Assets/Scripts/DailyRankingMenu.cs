@@ -87,22 +87,7 @@ public class DailyRankingMenu : MonoBehaviour
                 UpdateUsernameInputLabel();
             }
 
-            if (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame))
-            {
-                SeaportMenuAudio.PlayButtonClick();
-                SubmitPlayerName();
-                return;
-            }
-
             UpdatePointer();
-            return;
-        }
-
-        if (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame) &&
-            playButtonRect.gameObject.activeSelf)
-        {
-            SeaportMenuAudio.PlayButtonClick();
-            StartDailyRun();
             return;
         }
 

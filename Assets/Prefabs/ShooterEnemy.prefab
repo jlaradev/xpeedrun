@@ -109,6 +109,7 @@ GameObject:
   - component: {fileID: 1625163261458178501}
   - component: {fileID: 4201383284131830097}
   - component: {fileID: 1332378826359481287}
+  - component: {fileID: 6123030086041782841}
   m_Layer: 0
   m_Name: ShooterEnemy
   m_TagString: Untagged
@@ -426,3 +427,19 @@ MonoBehaviour:
   projectileSpeed: 6
   muzzleOffset: {x: 0.48, y: 0.05}
   lineOfSightRetryInterval: 0.15
+--- !u!114 &6123030086041782841
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9162941475970293716}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1a6a9319577464aa48d72a63c6a9c01, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MedkitDrop
+  dropChance: 0.15
+  medkitSprite: {fileID: -2921068211311304605, guid: 4081b38d8883f4e449f4f39a5aa85794, type: 3}
+  bossMedkitSprite: {fileID: 0}
+  pickupSound: {fileID: 8300000, guid: f28e32ca5bce2584cbadc0d1f0d20eb2, type: 3}

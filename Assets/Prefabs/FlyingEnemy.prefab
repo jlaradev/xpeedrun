@@ -109,6 +109,7 @@ GameObject:
   - component: {fileID: 4497814162723364312}
   - component: {fileID: 3441717177552520584}
   - component: {fileID: 6665163346666670730}
+  - component: {fileID: 2002023427191312021}
   m_Layer: 0
   m_Name: FlyingEnemy
   m_TagString: Untagged
@@ -333,11 +334,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SeaportAudio
   playerShotClip: {fileID: 0}
   playerDeathClip: {fileID: 0}
+  playerDamageClip: {fileID: 0}
   dogAttackClip: {fileID: 0}
   flyerAttackClip: {fileID: 8300000, guid: be0d11137bbd7744e83a2e711c3e4133, type: 3}
   enemyDeathClip: {fileID: 8300000, guid: 8ed36abf00eb5c1499eb26c8d3a02e13, type: 3}
   bossMeleeClip: {fileID: 0}
   doorCloseClip: {fileID: 0}
+  projectileShotClip: {fileID: 0}
+  mainRoomMusicClip: {fileID: 0}
+  bossRoomMusicClip: {fileID: 0}
+  victoryMusicClip: {fileID: 0}
+  enemyDeathPitch: 1
   flyerAttackTailDuration: 0.65
 --- !u!114 &4497814162723364312
 MonoBehaviour:
@@ -423,3 +430,19 @@ MonoBehaviour:
   maxAttackDuration: 4
   hoverAmplitude: 0.08
   hoverFrequency: 2
+--- !u!114 &2002023427191312021
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4680769947333532261}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1a6a9319577464aa48d72a63c6a9c01, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MedkitDrop
+  dropChance: 0.15
+  medkitSprite: {fileID: -2921068211311304605, guid: 4081b38d8883f4e449f4f39a5aa85794, type: 3}
+  bossMedkitSprite: {fileID: 0}
+  pickupSound: {fileID: 8300000, guid: f28e32ca5bce2584cbadc0d1f0d20eb2, type: 3}
