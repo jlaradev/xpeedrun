@@ -113,3 +113,8 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Python backend artifacts
+__pycache__/
+*.py[cod]
+/.aws-sam/

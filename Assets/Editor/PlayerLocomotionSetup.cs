@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 public static class PlayerLocomotionSetup
 {
     private const string PlayerPrefabPath = "Assets/Prefabs/Player.prefab";
-    private const string ScenePath = "Assets/Scenes/SampleScene.unity";
+    private const string ScenePath = "Assets/Scenes/Level.unity";
     private const string PhysicsMaterialPath = "Assets/Settings/PrototypeNoFriction.physicsMaterial2D";
     private const float PlayerScale = 0.8f;
     private const float PlayerColliderWidth = 0.62f;
@@ -31,6 +31,8 @@ public static class PlayerLocomotionSetup
         {
             return;
         }
+
+        SeaportSceneSetup.EnsureSceneAssets();
 
         var prefabAsset = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
         if (prefabAsset == null)

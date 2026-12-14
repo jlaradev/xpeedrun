@@ -31,12 +31,14 @@ public class EnemySpriteAnimator : MonoBehaviour
     private float frameTimer;
     private int frameIndex;
     private bool isDead;
+    private bool deathAnimationFinished;
     private bool attackLoops;
     private float attackSpeedMultiplier = 1f;
     private Sprite[] currentAttackFrames;
 
     public bool IsPlayingAttack => motionState == MotionState.Attack;
     public bool IsPlayingHurt => motionState == MotionState.Hurt;
+    public event System.Action DeathAnimationFinished;
     public float AttackProgress
     {
         get
@@ -118,7 +120,7 @@ public class EnemySpriteAnimator : MonoBehaviour
         {
             if (motionState == MotionState.Death)
             {
-                Destroy(gameObject);
+                FinishDeathAnimation();
             }
 
             return;
@@ -136,7 +138,7 @@ public class EnemySpriteAnimator : MonoBehaviour
                 {
                     if (motionState == MotionState.Death)
                     {
-                        Destroy(gameObject);
+                        FinishDeathAnimation();
                         return;
                     }
 
@@ -306,6 +308,17 @@ public class EnemySpriteAnimator : MonoBehaviour
 
         audioPlayer?.PlayEnemyDeath();
         SetState(MotionState.Death);
+    }
+
+    private void FinishDeathAnimation()
+    {
+        if (!deathAnimationFinished)
+        {
+            deathAnimationFinished = true;
+            DeathAnimationFinished?.Invoke();
+        }
+
+        Destroy(gameObject);
     }
 
     private void SetState(MotionState state)

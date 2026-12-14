@@ -11,7 +11,7 @@ public static class EnemyPrototypeSetup
     private const string PatrolEnemyPrefabPath = "Assets/Prefabs/PatrolEnemy.prefab";
     private const string ShooterEnemyPrefabPath = "Assets/Prefabs/ShooterEnemy.prefab";
     private const string SpritePath = "Assets/Art/PrototypePixel.png";
-    private const string ScenePath = "Assets/Scenes/SampleScene.unity";
+    private const string ScenePath = "Assets/Scenes/Level.unity";
 
     static EnemyPrototypeSetup()
     {
@@ -24,6 +24,8 @@ public static class EnemyPrototypeSetup
         {
             return;
         }
+
+        SeaportSceneSetup.EnsureSceneAssets();
 
         var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(SpritePath);
         var playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
@@ -202,7 +204,7 @@ public static class EnemyPrototypeSetup
             var arena = FindArena(scene);
             if (arena == null)
             {
-                Debug.LogError("Prototype Arena root was not found in SampleScene.");
+                Debug.LogError("Prototype Arena root was not found in Level.");
                 return false;
             }
 

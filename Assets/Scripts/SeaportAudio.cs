@@ -17,6 +17,7 @@ public partial class SeaportAudio : MonoBehaviour
     [SerializeField] private AudioClip projectileShotClip;
     [SerializeField] private AudioClip mainRoomMusicClip;
     [SerializeField] private AudioClip bossRoomMusicClip;
+    [SerializeField] private AudioClip victoryMusicClip;
     [SerializeField, Min(0.1f)] private float enemyDeathPitch = 1f;
     [SerializeField, Min(0.05f)] private float flyerAttackTailDuration = 0.65f;
 
@@ -27,11 +28,14 @@ public partial class SeaportAudio : MonoBehaviour
     private static AudioSource sharedProjectileAudioSource;
     private AudioSource flyerAudioSource;
     private Coroutine musicFadeRoutine;
+    private Coroutine victoryMusicStopRoutine;
     private bool bossMusicStarted;
 
     private const float MainRoomMusicVolume = 1f;
     private const float BossRoomTransitionMusicVolume = 0.3f;
     private const float MusicFadeDuration = 0.4f;
+    private const float VictoryMusicDuration = 2.7f;
+    private const float VictoryMusicFadeStart = 1.3f;
     private const float BossDogAttackPitch = 1.15f;
     private const float ShooterShotPitch = 0.7f;
     private const float BossShotPitch = 0.45f;
@@ -183,10 +187,11 @@ public partial class SeaportAudio : MonoBehaviour
         doorCloseClip = clip;
     }
 
-    public void SetMusicClips(AudioClip mainRoomClip, AudioClip bossRoomClip)
+    public void SetMusicClips(AudioClip mainRoomClip, AudioClip bossRoomClip, AudioClip victoryClip)
     {
         mainRoomMusicClip = mainRoomClip;
         bossRoomMusicClip = bossRoomClip;
+        victoryMusicClip = victoryClip;
     }
 
     public void StartMainRoomMusic()
@@ -198,10 +203,12 @@ public partial class SeaportAudio : MonoBehaviour
 
         EnsureMusicAudioSource();
         StopMusicFade();
+        StopVictoryMusicStopRoutine();
         bossMusicStarted = false;
         musicAudioSource.Stop();
         musicAudioSource.clip = mainRoomMusicClip;
         musicAudioSource.loop = true;
+        musicAudioSource.ignoreListenerPause = false;
         musicAudioSource.volume = MainRoomMusicVolume;
         musicAudioSource.Play();
     }
@@ -239,12 +246,34 @@ public partial class SeaportAudio : MonoBehaviour
 
         EnsureMusicAudioSource();
         StopMusicFade();
+        StopVictoryMusicStopRoutine();
         bossMusicStarted = true;
         musicAudioSource.Stop();
         musicAudioSource.clip = bossRoomMusicClip;
         musicAudioSource.loop = true;
+        musicAudioSource.ignoreListenerPause = false;
         musicAudioSource.volume = MainRoomMusicVolume;
         musicAudioSource.Play();
+    }
+
+    public void StartVictoryMusic()
+    {
+        if (victoryMusicClip == null)
+        {
+            return;
+        }
+
+        EnsureMusicAudioSource();
+        StopMusicFade();
+        StopVictoryMusicStopRoutine();
+        bossMusicStarted = true;
+        musicAudioSource.Stop();
+        musicAudioSource.clip = victoryMusicClip;
+        musicAudioSource.loop = false;
+        musicAudioSource.ignoreListenerPause = true;
+        musicAudioSource.volume = MainRoomMusicVolume;
+        musicAudioSource.Play();
+        victoryMusicStopRoutine = StartCoroutine(StopVictoryMusicAfterDuration(victoryMusicClip));
     }
 
     public void PlayDoorClose()
@@ -299,6 +328,46 @@ public partial class SeaportAudio : MonoBehaviour
 
         StopCoroutine(musicFadeRoutine);
         musicFadeRoutine = null;
+    }
+
+    private IEnumerator StopVictoryMusicAfterDuration(AudioClip clip)
+    {
+        var fadeStart = Mathf.Min(VictoryMusicFadeStart, clip.length);
+        yield return new WaitForSecondsRealtime(fadeStart);
+
+        if (musicAudioSource != null && musicAudioSource.clip == clip)
+        {
+            var fadeDuration = Mathf.Min(VictoryMusicDuration, clip.length) - fadeStart;
+            var startingVolume = musicAudioSource.volume;
+            var elapsed = 0f;
+
+            while (elapsed < fadeDuration && musicAudioSource != null && musicAudioSource.clip == clip)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                musicAudioSource.volume = Mathf.Lerp(startingVolume, 0f,
+                    Mathf.Clamp01(elapsed / fadeDuration));
+                yield return null;
+            }
+
+            if (musicAudioSource != null && musicAudioSource.clip == clip)
+            {
+                musicAudioSource.volume = 0f;
+                musicAudioSource.Stop();
+            }
+        }
+
+        victoryMusicStopRoutine = null;
+    }
+
+    private void StopVictoryMusicStopRoutine()
+    {
+        if (victoryMusicStopRoutine == null)
+        {
+            return;
+        }
+
+        StopCoroutine(victoryMusicStopRoutine);
+        victoryMusicStopRoutine = null;
     }
 
     private void PlayProjectileShot(float pitch)

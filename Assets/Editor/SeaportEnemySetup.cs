@@ -8,7 +8,7 @@ using UnityEngine.Tilemaps;
 [InitializeOnLoad]
 public static class SeaportEnemySetup
 {
-    private const string ScenePath = "Assets/Scenes/SampleScene.unity";
+    private const string ScenePath = "Assets/Scenes/Level.unity";
     private const string NoFrictionMaterialPath = "Assets/Settings/PrototypeNoFriction.physicsMaterial2D";
     private const string ProjectilePrefabPath = "Assets/Prefabs/EnemyProjectile.prefab";
     private const string PatrolPrefabPath = "Assets/Prefabs/PatrolEnemy.prefab";
@@ -81,6 +81,8 @@ public static class SeaportEnemySetup
             return;
         }
 
+        SeaportSceneSetup.EnsureSceneAssets();
+
         if (ConfigureSpriteImport())
         {
             EditorApplication.delayCall += SetupPrototype;
@@ -141,7 +143,7 @@ public static class SeaportEnemySetup
         if (sceneChanged)
         {
             AssetDatabase.SaveAssets();
-            Debug.Log("Seaport procedural rooms and enemy prefabs are configured in SampleScene.");
+            Debug.Log("Seaport procedural rooms and enemy prefabs are configured in Level.");
         }
     }
 
@@ -1014,7 +1016,7 @@ public static class SeaportEnemySetup
             var arena = FindArena(scene);
             if (arena == null)
             {
-                Debug.LogError("Prototype Arena root was not found in SampleScene.");
+                Debug.LogError("Prototype Arena root was not found in Level.");
                 return false;
             }
 
@@ -1038,7 +1040,13 @@ public static class SeaportEnemySetup
             changed |= generator.Configure(terrainGrid, terrain, LoadTerrainTiles(), playerPrefab, contactPrefab,
                 fastPatrolPrefab, shooterPrefab, flyerPrefab, bossPrefab,
                 AssetDatabase.LoadAssetAtPath<AudioClip>(AudioFolderPath + "Push_slide_door.wav"),
-                LoadAudioClip("Track Lab.wav"), LoadAudioClip("Track Industrial.wav"));
+                LoadAudioClip("Track Lab.wav"), LoadAudioClip("Track Industrial.wav"),
+                LoadSprite("Assets/Art/UI/2 Bars/HealthBar1.png"),
+                LoadSprite("Assets/Art/UI/2 Bars/HealthBar4.png"),
+                LoadSprite("Assets/Art/UI/2 Bars/HealthBar5.png"),
+                AssetDatabase.LoadAssetAtPath<Font>("Assets/Art/UI/10 Font/CyberpunkCraftpixPixel.otf"),
+                LoadAudioClip("Click_digital_2.wav"), LoadAudioClip("Melody_of_attraction_loopable.wav"),
+                LoadRunTimerDigits(), LoadSprite("Assets/Art/UI/8 Cursors/2.png"));
             if (changed)
             {
                 EditorUtility.SetDirty(generator);
@@ -1100,6 +1108,30 @@ public static class SeaportEnemySetup
         }
 
         return tiles;
+    }
+
+    private static Sprite LoadSprite(string path)
+    {
+        foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path))
+        {
+            if (asset is Sprite sprite)
+            {
+                return sprite;
+            }
+        }
+
+        return null;
+    }
+
+    private static Sprite[] LoadRunTimerDigits()
+    {
+        var digits = new Sprite[10];
+        for (var i = 0; i < digits.Length; i++)
+        {
+            digits[i] = LoadSprite($"Assets/Art/UI/7 Numbers/{i}.png");
+        }
+
+        return digits;
     }
 
     private static void CenterVisual(Transform visual, Sprite sprite)

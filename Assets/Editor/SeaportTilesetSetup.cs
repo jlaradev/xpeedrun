@@ -11,7 +11,7 @@ using UnityEngine.Tilemaps;
 [InitializeOnLoad]
 public static class SeaportTilesetSetup
 {
-    private const string ScenePath = "Assets/Scenes/SampleScene.unity";
+    private const string ScenePath = "Assets/Scenes/Level.unity";
     private const string TilesetPath = "Assets/Art/Enviroment/Tileset/Seaport/1 Tiles/Tileset.png";
     private const string WaterTilesPath = "Assets/Art/Enviroment/Tileset/Seaport/1 Tiles/WaterTiles.png";
     private const string DayBackgroundPath = "Assets/Art/Enviroment/Tileset/Seaport/3 Background/Day/Background.png";
@@ -38,6 +38,8 @@ public static class SeaportTilesetSetup
         {
             return;
         }
+
+        SeaportSceneSetup.EnsureSceneAssets();
 
         if (ConfigureSpriteSheet(TilesetPath, "Tileset") ||
             ConfigureSpriteSheet(WaterTilesPath, "WaterTiles"))
@@ -285,7 +287,7 @@ public static class SeaportTilesetSetup
             var arena = FindArena(scene);
             if (arena == null)
             {
-                Debug.LogError("Prototype Arena root was not found in SampleScene.");
+                Debug.LogError("Prototype Arena root was not found in Level.");
                 return;
             }
 

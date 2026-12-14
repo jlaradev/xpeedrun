@@ -1,10 +1,15 @@
 using System;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.Tilemaps;
+using UnityEngine.UI;
 
+[NoAutoStaticsCleanup]
 public class SeaportLevelGenerator : MonoBehaviour
 {
+    public const int MapGeneratorVersion = 1;
     public const int MainRoomWidthCells = 144;
     public const int BossRoomWidthCells = 28;
     public const int MainRoomHeightCells = 50;
@@ -15,6 +20,8 @@ public class SeaportLevelGenerator : MonoBehaviour
     private const float MinimumFlyingEnemySpawnGapCells = MinimumStructureClearanceCells * 2f;
     private const double FlyingEnemySpawnChance = 0.42;
     private const double IncreasedEnemySpawnChance = 0.78;
+    private static bool hasRetrySeed;
+    private static int retrySeed;
 
     [SerializeField] private Grid grid;
     [SerializeField] private Tilemap terrain;
@@ -36,6 +43,14 @@ public class SeaportLevelGenerator : MonoBehaviour
     [SerializeField] private AudioClip doorCloseClip;
     [SerializeField] private AudioClip mainRoomMusicClip;
     [SerializeField] private AudioClip bossRoomMusicClip;
+    [SerializeField] private AudioClip buttonClickClip;
+    [SerializeField] private AudioClip victoryMusicClip;
+    [SerializeField] private Sprite healthBarSprite;
+    [SerializeField] private Sprite playerFullHealthSprite;
+    [SerializeField] private Sprite playerEmptyHealthSprite;
+    [SerializeField] private Sprite[] runTimerDigitSprites;
+    [SerializeField] private Sprite cursorSprite;
+    [SerializeField] private Font pauseMenuFont;
 
     private readonly Dictionary<Vector3Int, TileBase> generatedTiles = new Dictionary<Vector3Int, TileBase>();
     private readonly List<SurfacePoint> enemySurfaces = new List<SurfacePoint>();
@@ -43,8 +58,38 @@ public class SeaportLevelGenerator : MonoBehaviour
     private PlayerLocomotion player;
     private SeaportBoss boss;
     private EnemyPatrol bossGuard;
+    private SeaportHealthHud healthHud;
 
     public int CurrentSeed { get; private set; }
+
+    public static void ClearRetrySeed()
+    {
+        hasRetrySeed = false;
+    }
+
+    public void RetryCurrentRun()
+    {
+        if (!DailyRankingSession.IsRankedRun)
+        {
+            retrySeed = CurrentSeed;
+            hasRetrySeed = true;
+        }
+
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+    }
+
+    public void StartNewRun()
+    {
+        DailyRankingSession.Clear();
+        retrySeed = unchecked((int)DateTime.UtcNow.Ticks);
+        if (retrySeed == CurrentSeed)
+        {
+            retrySeed = unchecked(CurrentSeed + 1);
+        }
+
+        hasRetrySeed = true;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+    }
 
     private int MainRoomLeftX => -(MainRoomWidthCells + BossRoomWidthCells) / 2;
     private int MainRoomRightX => MainRoomLeftX + MainRoomWidthCells;
@@ -75,13 +120,20 @@ public class SeaportLevelGenerator : MonoBehaviour
 
     public bool Configure(Grid terrainGrid, Tilemap terrainMap, Tile[] tiles, GameObject playerObject,
         GameObject patrolPrefab, GameObject fastPatrolPrefab, GameObject shooterPrefab, GameObject flyerPrefab,
-        GameObject bossObject, AudioClip gateCloseClip, AudioClip mainMusicClip, AudioClip encounterMusicClip)
+        GameObject bossObject, AudioClip gateCloseClip, AudioClip mainMusicClip, AudioClip encounterMusicClip,
+        Sprite barSprite, Sprite playerFullSprite, Sprite playerEmptySprite, Font menuFont,
+        AudioClip menuButtonClickClip, AudioClip winMusicClip, Sprite[] timerDigits, Sprite uiCursor)
     {
         var changed = grid != terrainGrid || terrain != terrainMap || playerPrefab != playerObject ||
                       patrolEnemyPrefab != patrolPrefab || fastPatrolEnemyPrefab != fastPatrolPrefab ||
                       shooterEnemyPrefab != shooterPrefab ||
                       flyerEnemyPrefab != flyerPrefab || bossPrefab != bossObject || doorCloseClip != gateCloseClip ||
-                      mainRoomMusicClip != mainMusicClip || bossRoomMusicClip != encounterMusicClip;
+                      mainRoomMusicClip != mainMusicClip || bossRoomMusicClip != encounterMusicClip ||
+                      buttonClickClip != menuButtonClickClip || victoryMusicClip != winMusicClip ||
+                      healthBarSprite != barSprite || playerFullHealthSprite != playerFullSprite ||
+                      playerEmptyHealthSprite != playerEmptySprite ||
+                      !AreSpritesEqual(runTimerDigitSprites, timerDigits) || cursorSprite != uiCursor ||
+                      pauseMenuFont != menuFont;
         grid = terrainGrid;
         terrain = terrainMap;
         if (tiles != null && tiles.Length >= 13)
@@ -109,7 +161,38 @@ public class SeaportLevelGenerator : MonoBehaviour
         doorCloseClip = gateCloseClip;
         mainRoomMusicClip = mainMusicClip;
         bossRoomMusicClip = encounterMusicClip;
+        buttonClickClip = menuButtonClickClip;
+        victoryMusicClip = winMusicClip;
+        healthBarSprite = barSprite;
+        playerFullHealthSprite = playerFullSprite;
+        playerEmptyHealthSprite = playerEmptySprite;
+        runTimerDigitSprites = timerDigits;
+        cursorSprite = uiCursor;
+        pauseMenuFont = menuFont;
         return changed;
+    }
+
+    private static bool AreSpritesEqual(Sprite[] first, Sprite[] second)
+    {
+        if (ReferenceEquals(first, second))
+        {
+            return true;
+        }
+
+        if (first == null || second == null || first.Length != second.Length)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < first.Length; i++)
+        {
+            if (first[i] != second[i])
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void Start()
@@ -120,7 +203,18 @@ public class SeaportLevelGenerator : MonoBehaviour
             return;
         }
 
-        CurrentSeed = unchecked((int)DateTime.UtcNow.Ticks);
+        if (DailyRankingSession.IsRankedRun &&
+            DailyRankingSession.GeneratorVersion != MapGeneratorVersion)
+        {
+            Debug.LogError("The daily challenge uses a different map generator version.");
+            enabled = false;
+            return;
+        }
+
+        CurrentSeed = DailyRankingSession.IsRankedRun
+            ? DailyRankingSession.Seed
+            : hasRetrySeed ? retrySeed : unchecked((int)DateTime.UtcNow.Ticks);
+        hasRetrySeed = false;
         var random = new System.Random(CurrentSeed);
         BuildRoomShells();
         GenerateMainRoom(random);
@@ -131,7 +225,9 @@ public class SeaportLevelGenerator : MonoBehaviour
         SpawnBoss();
         ConfigureBackground();
         ConfigureCamera();
+        CreateHealthHud();
         CreateGate();
+        DailyRankingSession.StartAttempt();
     }
 
     private bool HasRequiredTiles()
@@ -1016,7 +1112,7 @@ public class SeaportLevelGenerator : MonoBehaviour
         var gate = gateObject.AddComponent<BossRoomGate>();
         var audioPlayer = gateObject.AddComponent<SeaportAudio>();
         audioPlayer.SetDoorCloseClip(doorCloseClip);
-        audioPlayer.SetMusicClips(mainRoomMusicClip, bossRoomMusicClip);
+        audioPlayer.SetMusicClips(mainRoomMusicClip, bossRoomMusicClip, victoryMusicClip);
         var trigger = gateObject.AddComponent<BoxCollider2D>();
         trigger.isTrigger = true;
         trigger.size = new Vector2(1.4f, DoorHeightCells * TileSize);
@@ -1041,7 +1137,32 @@ public class SeaportLevelGenerator : MonoBehaviour
 
         renderer.enabled = false;
         var cameraController = Camera.main != null ? Camera.main.GetComponent<SeaportRoomCamera>() : null;
-        gate.Configure(blocker, renderer, boss, bossGuard, cameraController);
+        gate.Configure(blocker, renderer, boss, bossGuard, cameraController, healthHud,
+            healthHud != null ? healthHud.GetComponent<VictoryMenu>() : null);
+    }
+
+    private void CreateHealthHud()
+    {
+        if (player == null)
+        {
+            return;
+        }
+
+        var hudObject = new GameObject("Seaport Health HUD", typeof(RectTransform), typeof(Canvas),
+            typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(SeaportHealthHud), typeof(PauseMenu));
+        hudObject.transform.SetParent(transform, false);
+        healthHud = hudObject.GetComponent<SeaportHealthHud>();
+        healthHud.Configure(player.GetComponent<Health>(), boss != null ? boss.GetComponent<Health>() : null,
+            bossGuard != null ? bossGuard.GetComponent<Health>() : null, healthBarSprite, playerFullHealthSprite,
+            playerEmptyHealthSprite, runTimerDigitSprites, cursorSprite, pauseMenuFont);
+        var playerHealth = player.GetComponent<Health>();
+        var pauseMenu = hudObject.GetComponent<PauseMenu>();
+        SeaportMenuAudio.Configure(buttonClickClip);
+        pauseMenu.Configure(player.GetComponent<PlayerInputHandler>(), pauseMenuFont, playerHealth, this);
+        hudObject.AddComponent<DeathMenu>().Configure(player.GetComponent<PlayerAnimation>(), this,
+            pauseMenu, pauseMenuFont);
+        hudObject.AddComponent<VictoryMenu>().Configure(playerHealth,
+            player.GetComponent<PlayerInputHandler>(), pauseMenu, pauseMenuFont);
     }
 
     private void ConfigureBackground()

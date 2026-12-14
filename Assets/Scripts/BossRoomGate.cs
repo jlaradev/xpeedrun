@@ -7,15 +7,23 @@ public class BossRoomGate : MonoBehaviour
     [SerializeField] private SeaportBoss boss;
     [SerializeField] private EnemyPatrol bossGuard;
     [SerializeField] private SeaportRoomCamera roomCamera;
+    [SerializeField] private VictoryMenu victoryMenu;
+    private SeaportHealthHud healthHud;
 
     private SeaportAudio audioPlayer;
     private Health bossHealth;
     private Health guardHealth;
+    private EnemySpriteAnimator bossAnimator;
+    private EnemySpriteAnimator guardAnimator;
     private bool isClosed;
     private bool musicFadeStarted;
+    private bool bossDeathAnimationFinished;
+    private bool guardDeathAnimationFinished;
+    private bool victoryShown;
 
     public void Configure(BoxCollider2D blocker, SpriteRenderer renderer, SeaportBoss encounterBoss,
-        EnemyPatrol encounterGuard, SeaportRoomCamera cameraController)
+        EnemyPatrol encounterGuard, SeaportRoomCamera cameraController, SeaportHealthHud encounterHud,
+        VictoryMenu encounterVictoryMenu)
     {
         UnsubscribeFromDefeatEvents();
         blockingCollider = blocker;
@@ -23,10 +31,14 @@ public class BossRoomGate : MonoBehaviour
         boss = encounterBoss;
         bossGuard = encounterGuard;
         roomCamera = cameraController;
+        healthHud = encounterHud;
+        victoryMenu = encounterVictoryMenu;
         audioPlayer = GetComponent<SeaportAudio>();
         audioPlayer?.StartMainRoomMusic();
         bossHealth = boss != null ? boss.GetComponent<Health>() : null;
         guardHealth = bossGuard != null ? bossGuard.GetComponent<Health>() : null;
+        bossAnimator = boss != null ? boss.GetComponent<EnemySpriteAnimator>() : null;
+        guardAnimator = bossGuard != null ? bossGuard.GetComponent<EnemySpriteAnimator>() : null;
         if (bossHealth != null)
         {
             bossHealth.Died += HandleBossDefeated;
@@ -40,6 +52,16 @@ public class BossRoomGate : MonoBehaviour
         if (guardHealth != null)
         {
             guardHealth.Died += HandleGuardDefeated;
+        }
+
+        if (bossAnimator != null)
+        {
+            bossAnimator.DeathAnimationFinished += HandleBossDeathAnimationFinished;
+        }
+
+        if (guardAnimator != null)
+        {
+            guardAnimator.DeathAnimationFinished += HandleGuardDeathAnimationFinished;
         }
 
         if (blockingCollider != null)
@@ -112,6 +134,7 @@ public class BossRoomGate : MonoBehaviour
         }
 
         roomCamera?.SetBossRoom(true);
+        healthHud?.ShowEncounterBars();
         boss?.ActivateEncounter();
         bossGuard?.SetMovementActive(true);
     }
@@ -171,6 +194,32 @@ public class BossRoomGate : MonoBehaviour
         boss?.NotifyGuardDefeated();
     }
 
+    private void HandleBossDeathAnimationFinished()
+    {
+        bossDeathAnimationFinished = true;
+        TryShowVictory();
+    }
+
+    private void HandleGuardDeathAnimationFinished()
+    {
+        guardDeathAnimationFinished = true;
+        TryShowVictory();
+    }
+
+    private void TryShowVictory()
+    {
+        if (victoryShown || !bossDeathAnimationFinished || !guardDeathAnimationFinished)
+        {
+            return;
+        }
+
+        victoryShown = true;
+        if (victoryMenu != null && victoryMenu.Show())
+        {
+            audioPlayer?.StartVictoryMusic();
+        }
+    }
+
     private void OnDisable()
     {
         UnsubscribeFromDefeatEvents();
@@ -191,6 +240,16 @@ public class BossRoomGate : MonoBehaviour
         if (guardHealth != null)
         {
             guardHealth.Died -= HandleGuardDefeated;
+        }
+
+        if (bossAnimator != null)
+        {
+            bossAnimator.DeathAnimationFinished -= HandleBossDeathAnimationFinished;
+        }
+
+        if (guardAnimator != null)
+        {
+            guardAnimator.DeathAnimationFinished -= HandleGuardDeathAnimationFinished;
         }
     }
 }

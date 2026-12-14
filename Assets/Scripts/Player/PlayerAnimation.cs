@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 
@@ -21,6 +22,8 @@ public class PlayerAnimation : MonoBehaviour
     private SeaportAudio audioPlayer;
     private Coroutine damageAudioStopRoutine;
     private int currentState;
+
+    public event Action DeathAnimationFinished;
 
     private void Awake()
     {
@@ -54,6 +57,30 @@ public class PlayerAnimation : MonoBehaviour
         }
 
         animator.Play(currentState, 0, 0f);
+        if (currentState == DeathState)
+        {
+            StartCoroutine(WaitForDeathAnimation());
+        }
+    }
+
+    private IEnumerator WaitForDeathAnimation()
+    {
+        yield return null;
+        while (animator != null)
+        {
+            var state = animator.GetCurrentAnimatorStateInfo(0);
+            if (state.shortNameHash == DeathState && state.normalizedTime >= 1f)
+            {
+                break;
+            }
+
+            yield return null;
+        }
+
+        if (health != null && !health.IsAlive)
+        {
+            DeathAnimationFinished?.Invoke();
+        }
     }
 
     private IEnumerator StopPlayerDamageAfterTail()

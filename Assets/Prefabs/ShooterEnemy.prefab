@@ -342,6 +342,7 @@ MonoBehaviour:
   projectileShotClip: {fileID: 8300000, guid: 3ebe98d633e53cf44a388773886903aa, type: 3}
   mainRoomMusicClip: {fileID: 0}
   bossRoomMusicClip: {fileID: 0}
+  victoryMusicClip: {fileID: 0}
   enemyDeathPitch: 1
   flyerAttackTailDuration: 0.65
 --- !u!114 &1625163261458178501
